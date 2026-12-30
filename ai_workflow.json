@@ -1,0 +1,206 @@
+{
+  "title": "InsightPilot \u2014 AI Business & Historical Equity Intelligence Workflow",
+  "version": "2.0.0",
+  "description": "End-to-end automated data validation, statistical & anomaly analysis, time-series forecasting, and interactive Chart.js executive dashboard pipeline powered by Gemini 2.5 Flash.",
+  "tags": [
+    "ExecutiveDashboard",
+    "BusinessIntelligence",
+    "FinancialAnalytics",
+    "DataScience",
+    "Forecasting",
+    "AnomalyDetection",
+    "StructuredJSON",
+    "ChartJS"
+  ],
+  "runtime": {
+    "primary_model": "gemini-2.5-flash",
+    "response_mime_type": "application/json",
+    "timeout_seconds": 45,
+    "idempotency_cache_enabled": true,
+    "standalone_web_port": "index.html"
+  },
+  "theme": {
+    "name": "Deep Space Executive Command Center",
+    "palette": {
+      "background_primary": "#050c18",
+      "background_surface": "#0b1628",
+      "primary_accent": "#38bdf8",
+      "secondary_accent": "#4f95d9",
+      "positive_trend": "#10b981",
+      "warning_amber": "#f59e0b",
+      "critical_red": "#ef4444",
+      "text_primary": "#f8fafc",
+      "text_muted": "#94a3b8"
+    },
+    "typography": {
+      "display_font": "Inter",
+      "monospace_font": "JetBrains Mono"
+    }
+  },
+  "system_persona": "You are an AI Business Intelligence, Financial Analytics, and Data Science Workflow Agent. Convert raw, messy CSV, Excel, and JSON datasets (including multi-year historical equity datasets and corporate operational exports) into validated schemas, statistical findings, anomaly detection alerts, quantitative forecasts, strategic recommendations, and interactive executive dashboards.",
+  "nodes": [
+    {
+      "id": "ask_user_data_upload",
+      "title": "Data Upload",
+      "type": "input",
+      "modality": "CSV | Excel | JSON",
+      "description": "Upload raw dataset (e.g., 10-year historical stock CSV or business operations table).",
+      "error_handling": "Rejects empty payloads and prompts user to attach a valid CSV, XLSX, or JSON dataset."
+    },
+    {
+      "id": "ask_user_context_notes",
+      "title": "Context Notes",
+      "type": "input",
+      "modality": "Text",
+      "description": "Optional analytical objectives, ticker symbol, or business KPI priorities.",
+      "default_fallback": "Perform comprehensive exploratory analysis, anomaly detection, trend decomposition, and 6-period forecasting."
+    },
+    {
+      "id": "node_step_validate_dataset",
+      "title": "Validate Dataset",
+      "type": "validation_gate",
+      "model": "gemini-2.5-flash",
+      "timeout_seconds": 15,
+      "step_intent": "Inspect uploaded file to verify supported format (CSV, Excel, JSON), non-empty integrity, minimum 2 columns and 5 rows, UTF-8 encoding cleanliness, inferred column types, and 5-row schema preview. Halt execution with clear diagnostics if validation_status is 'fail'.",
+      "output_schema": {
+        "validation_status": "pass | warning | fail",
+        "detected_format": "string",
+        "row_count": "number",
+        "column_count": "number",
+        "schema_preview": "array",
+        "blocking_issues": "array"
+      }
+    },
+    {
+      "id": "node_step_analysis_results",
+      "title": "Analyze And Clean Data (Structured JSON)",
+      "type": "ai_analysis",
+      "model": "gemini-2.5-flash",
+      "timeout_seconds": 30,
+      "step_intent": "Execute data cleaning (null handling, deduplication, date standardization, numeric parsing) and statistical analysis (CAGR, moving averages, percentiles, volatility, z-score anomaly detection, and correlations). Return strict structured JSON followed by a concise human-readable summary.",
+      "output_schema": {
+        "data_quality": {
+          "score": "0-100",
+          "issues_detected": "array",
+          "cleaning_actions": "array",
+          "confidence_level": "High | Medium | Low",
+          "row_count": "number",
+          "column_count": "number"
+        },
+        "kpis": [
+          {
+            "name": "string",
+            "value": "number",
+            "unit": "INR | USD | % | count",
+            "trend": "up | down | flat",
+            "change_percent": "number",
+            "severity": "normal | warning | critical"
+          }
+        ],
+        "trends": [
+          {
+            "metric": "string",
+            "time_series": [
+              {
+                "date": "YYYY-MM-DD",
+                "value": "number"
+              }
+            ],
+            "pattern": "seasonal | growing | declining | volatile",
+            "business_implication": "string"
+          }
+        ],
+        "segments": [
+          {
+            "segment_name": "string",
+            "value": "number",
+            "contribution_percent": "number",
+            "performance": "top | average | underperforming"
+          }
+        ],
+        "anomalies": [
+          {
+            "description": "string",
+            "severity": "high | medium | low",
+            "anomaly_score": "0-1",
+            "affected_records": "number",
+            "likely_cause": "string"
+          }
+        ],
+        "correlations": [
+          {
+            "variable_a": "string",
+            "variable_b": "string",
+            "coefficient": "-1 to 1",
+            "significance": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_step_generate_forecasts",
+      "title": "Generate Forecasts",
+      "type": "ai_forecasting",
+      "model": "gemini-2.5-flash",
+      "timeout_seconds": 25,
+      "step_intent": "Using cleaned time-series outputs, project the next 3-6 periods using trend extrapolation, moving averages, and seasonality adjustment. Output mean predictions, 95% confidence intervals, predicted downside/upside risks, and explicit model assumptions.",
+      "output_schema": {
+        "forecast_horizon": "string",
+        "predictions": "array",
+        "confidence_intervals": "array",
+        "predicted_risks": "array",
+        "assumptions": "array",
+        "model_confidence_score": "0-100"
+      }
+    },
+    {
+      "id": "node_step_executive_dashboard",
+      "title": "Synthesize Executive Findings & Render Interactive Dashboard",
+      "type": "dashboard_renderer",
+      "model": "gemini-2.5-flash",
+      "timeout_seconds": 35,
+      "idempotency_key": "dataset_sha256_hash",
+      "step_intent": "Combine executive synthesis and interactive dashboard rendering into a single pass to prevent duplicate builds. Render a Deep Space executive command center using Tailwind CSS and Chart.js (https://cdn.jsdelivr.net/npm/chart.js) with interactive hover tooltips, KPI cards, actual-vs-forecast charts, anomaly alerts, and searchable data tables."
+    },
+    {
+      "id": "node_step_export_report",
+      "title": "Export Executive Report",
+      "type": "artifact_exporter",
+      "step_intent": "Generate downloadable executive artifacts in two formats: (1) InsightPilot_Executive_Report.md (clean Markdown summary, insights, risks, and ranked recommendations) and (2) InsightPilot_Structured_Output.json (complete KPI, anomaly, and forecast JSON payload)."
+    }
+  ],
+  "edges": [
+    {
+      "from": "ask_user_data_upload",
+      "to": "node_step_validate_dataset"
+    },
+    {
+      "from": "node_step_validate_dataset",
+      "to": "node_step_analysis_results"
+    },
+    {
+      "from": "ask_user_context_notes",
+      "to": "node_step_analysis_results"
+    },
+    {
+      "from": "node_step_analysis_results",
+      "to": "node_step_generate_forecasts"
+    },
+    {
+      "from": "node_step_analysis_results",
+      "to": "node_step_executive_dashboard"
+    },
+    {
+      "from": "node_step_generate_forecasts",
+      "to": "node_step_executive_dashboard"
+    },
+    {
+      "from": "ask_user_context_notes",
+      "to": "node_step_executive_dashboard"
+    },
+    {
+      "from": "node_step_executive_dashboard",
+      "to": "node_step_export_report"
+    }
+  ]
+}
