@@ -3,13 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>InsightPilot — AI Business & Historical Equity Intelligence</title>
+  <title>InsightPilot — Historical Stock &amp; Equity Intelligence</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
     tailwind.config = {
       darkMode: 'class',
       theme: {
@@ -32,517 +37,1667 @@
     };
   </script>
   <style>
+    :root {
+      color-scheme: dark;
+    }
     body {
       background-color: #040914;
       color: #f8fafc;
       background-image:
-        radial-gradient(at 15% 10%, rgba(56, 189, 248, 0.10) 0px, transparent 45%),
-        radial-gradient(at 85% 20%, rgba(79, 149, 217, 0.08) 0px, transparent 50%);
+        radial-gradient(at 12% 8%, rgba(56, 189, 248, 0.12) 0px, transparent 42%),
+        radial-gradient(at 88% 18%, rgba(16, 185, 129, 0.08) 0px, transparent 45%),
+        radial-gradient(at 50% 95%, rgba(56, 189, 248, 0.05) 0px, transparent 50%);
     }
     .glass-card {
-      background: rgba(13, 27, 51, 0.72);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(56, 189, 248, 0.16);
-      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+      background: rgba(13, 27, 51, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.20);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+      transition: border-color 150ms ease, box-shadow 150ms ease;
     }
     .glass-card:hover {
-      border-color: rgba(56, 189, 248, 0.34);
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+    .drop-active {
+      border-color: #10b981 !important;
+      background: rgba(16, 185, 129, 0.14) !important;
+    }
+    .pill-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(4, 9, 20, 0.65);
+      color: #cbd5e1;
+      transition: all 140ms ease;
+      cursor: pointer;
+    }
+    .pill-btn:hover {
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #f8fafc;
+    }
+    .pill-btn.active {
+      background: #38bdf8;
+      color: #040914;
+      border-color: #38bdf8;
+      font-weight: 700;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.28);
+    }
+    .pill-btn.active-emerald {
+      background: #10b981;
+      color: #040914;
+      border-color: #10b981;
+      font-weight: 700;
+    }
+    .pill-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .brief-tile {
+      background: rgba(4, 9, 20, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .print-only {
+      display: none;
+    }
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .dashboard-reveal {
+      animation: fadeInUp 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .upload-zone-card {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.14), transparent 60%),
+        rgba(13, 27, 51, 0.84);
+      border: 1.5px dashed rgba(56, 189, 248, 0.34);
+      box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+      transition: all 180ms ease;
+    }
+    .upload-zone-card:hover {
+      border-color: rgba(56, 189, 248, 0.62);
+      box-shadow: 0 28px 65px -20px rgba(56, 189, 248, 0.16), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #040914; }
     ::-webkit-scrollbar-thumb { background: #1e3761; border-radius: 9999px; }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      :root {
+        color-scheme: light;
+      }
+      html, body {
+        background: #ffffff !important;
+        background-image: none !important;
+        color: #0f172a !important;
+        font-size: 11px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      header,
+      #emptyUploadState,
+      #activeDatasetBar,
+      #aiKeyPopover,
+      #errorBanner,
+      #emptyErrorBanner,
+      .no-print,
+      #tableSearch,
+      #toggleTableBtn {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        gap: 12px !important;
+      }
+      main > * + * {
+        margin-top: 12px !important;
+      }
+      .glass-card,
+      .brief-tile {
+        background: #ffffff !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        color: #0f172a !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .glass-card {
+        border-radius: 10px !important;
+        padding: 12px 14px !important;
+      }
+      .text-white,
+      .text-slate-100,
+      .text-slate-200,
+      .text-slate-300 {
+        color: #0f172a !important;
+      }
+      .text-slate-400 {
+        color: #475569 !important;
+      }
+      .text-sky-300,
+      .text-sky-400 {
+        color: #0369a1 !important;
+      }
+      .text-emerald-300,
+      .text-emerald-400 {
+        color: #047857 !important;
+      }
+      .text-amber-300,
+      .text-amber-400 {
+        color: #b45309 !important;
+      }
+      .text-rose-300,
+      .text-rose-400 {
+        color: #be123c !important;
+      }
+      .bg-space-950\/75,
+      .bg-space-950\/70,
+      .bg-space-950\/60,
+      .bg-space-950,
+      .bg-space-900,
+      .bg-space-800 {
+        background: #f8fafc !important;
+        border-color: #cbd5e1 !important;
+      }
+      .border-l-4.border-l-sky-400 {
+        border-left-color: #0284c7 !important;
+      }
+      #kpiGrid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .print-stack {
+        display: block !important;
+      }
+      .print-stack > * + * {
+        margin-top: 12px !important;
+      }
+      .chart-box-primary {
+        height: 235px !important;
+      }
+      .chart-box-secondary {
+        height: 175px !important;
+      }
+      #tableWrapper {
+        display: block !important;
+        max-height: none !important;
+        overflow: visible !important;
+        border-color: #cbd5e1 !important;
+      }
+      table {
+        font-size: 9px !important;
+      }
+      #tableHead {
+        position: static !important;
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+      }
+      #tableBody tr:nth-child(n+26) {
+        display: none !important;
+      }
+      #tableBody td,
+      #tableHead th {
+        padding: 4px 6px !important;
+        border-color: #e2e8f0 !important;
+      }
+      .print-table-note {
+        display: block !important;
+      }
+    }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col">
 
   <!-- Global Command Bar -->
-  <header class="sticky top-0 z-30 border-b border-sky-500/15 bg-space-950/85 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+  <header class="sticky top-0 z-30 border-b border-sky-500/20 bg-space-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <svg class="w-4 h-4 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
           </svg>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <span class="font-bold text-lg tracking-tight text-white">InsightPilot</span>
-            <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25">v2.0 • Gemini 2.5 Flash Architecture</span>
+            <span class="font-bold text-base sm:text-lg tracking-tight text-white">InsightPilot</span>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25 hidden sm:inline">v2.4 • Equity Intelligence</span>
           </div>
-          <p class="text-xs text-slate-400 hidden sm:block">Automated Data Validation, Anomaly Detection & Executive Forecasting Engine</p>
+          <p class="text-[11px] text-slate-400 truncate hidden md:block">Historical Stock &amp; Equity Time-Series Analytics (NSE, BSE &amp; Global Markets) • Scenario Forecasting &amp; Drawdown Risk</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 sm:gap-3">
-        <span id="statusBadge" class="inline-flex items-center gap-1.5 text-xs font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span>Pipeline Ready</span>
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <span id="statusBadge" class="hidden inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>Ready</span>
         </span>
-        <button onclick="exportMarkdownReport()" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-slate-200 border border-sky-400/20 transition">
-          Export .MD
-        </button>
-        <button onclick="exportJsonPayload()" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold transition">
-          Export .JSON
-        </button>
+
+        <!-- Export & Print Controls (revealed after dataset upload) -->
+        <div id="exportActions" class="hidden flex items-center gap-1.5">
+          <button onclick="exportMarkdownReport()" class="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-slate-200 border border-sky-400/20 transition cursor-pointer">
+            Export .MD
+          </button>
+          <button onclick="exportJsonPayload()" class="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold transition cursor-pointer">
+            Export .JSON
+          </button>
+          <button onclick="printExecutiveBrief()" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 transition inline-flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+            </svg>
+            <span class="hidden sm:inline">Print / Save PDF Brief</span>
+            <span class="sm:hidden">PDF</span>
+          </button>
+        </div>
+
+        <!-- Compact AI Key Popover -->
+        <div class="relative" id="aiKeyContainer">
+          <button type="button" id="aiKeyBtn" onclick="toggleAiKeyPopover(event)"
+            class="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-slate-200 border border-slate-700/80 hover:border-sky-400/40 transition inline-flex items-center gap-1.5 cursor-pointer"
+            title="Optional Gemini 2.5 Flash API Key">
+            <span id="aiKeyDot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+            </svg>
+            <span>AI Key</span>
+          </button>
+          <div id="aiKeyPopover" class="hidden absolute right-0 mt-2 w-72 sm:w-80 rounded-xl glass-card p-3.5 z-50 border border-sky-400/30 shadow-2xl">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-white">Gemini 2.5 Flash API Key</span>
+              <span class="text-[10px] font-mono text-slate-400">Optional</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-relaxed mb-2.5">
+              Add your own key to enhance the equity brief with live AI commentary. Stored in memory for this session only.
+            </p>
+            <input id="geminiKeyInput" type="password" placeholder="AIza..."
+              class="w-full text-xs font-mono bg-space-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100 focus:outline-none focus:border-sky-400 mb-2.5" />
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" onclick="clearAiKey()" class="text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-space-950 hover:bg-space-800 text-slate-300 border border-slate-700 transition cursor-pointer">
+                Clear
+              </button>
+              <button type="button" onclick="saveAiKey()" class="text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 transition cursor-pointer">
+                Save &amp; Apply
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1 w-full">
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 flex-1 w-full">
 
-    <!-- Data Ingestion & Pipeline Control Bar -->
-    <section class="glass-card rounded-2xl p-4 sm:p-5">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="space-y-1">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">Step 1–2 • Data Ingestion & Schema Validation Gate</h2>
-          <p class="text-xs text-slate-300">
-            Load a built-in benchmark dataset or upload any <span class="font-mono text-sky-300">.CSV</span> / <span class="font-mono text-sky-300">.JSON</span> file (e.g., 10-year NSE/BSE historical stock data or sales exports) for instant statistical cleaning, Z-score anomaly detection, and 6-period forecasting.
+    <!-- Shared Hidden File Input -->
+    <input id="fileInput" type="file" accept=".csv,.xls,.xlsx,.pdf,.json,.txt,.html" class="hidden" onchange="handleFileUpload(event)" />
+
+    <!-- Clean Empty-State Upload Screen (Shown before any file upload) -->
+    <section id="emptyUploadState" class="min-h-[calc(100vh-8.5rem)] flex items-center justify-center py-6">
+      <div id="dropZone" class="upload-zone-card rounded-3xl w-full max-w-2xl p-8 sm:p-12 text-center space-y-6">
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400/20 to-emerald-400/20 border border-sky-400/35 flex items-center justify-center shadow-lg shadow-sky-500/10">
+          <svg class="w-8 h-8 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+        </div>
+
+        <div class="space-y-2.5 max-w-xl mx-auto">
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
+            Upload Historical Stock &amp; Equity Data for Instant Analysis
+          </h1>
+          <p class="text-sm text-slate-300 leading-relaxed">
+            Engineered for NSE, BSE, and global equity historical exports (CSV, Excel .xls/.xlsx, HTML-table stock exports, PDF statements, or JSON). Requires a Date column and at least one stock price column (Close, Price, LTP, Open, High, or Low).
           </p>
         </div>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button id="btnPresetStock" onclick="loadPreset('tata')" class="text-xs font-medium px-3 py-2 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/40 hover:bg-sky-500/30 transition">
-            Tata Steel 10-Yr History (2017–2026)
-          </button>
-          <button id="btnPresetSales" onclick="loadPreset('sales')" class="text-xs font-medium px-3 py-2 rounded-lg bg-space-800 text-slate-300 border border-slate-700 hover:border-sky-400/40 transition">
-            Enterprise SaaS & Retail BI
-          </button>
-          <label class="cursor-pointer text-xs font-semibold px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition inline-flex items-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+
+        <div class="pt-1 flex flex-col items-center gap-3">
+          <button type="button" onclick="triggerFilePicker()"
+            class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 hover:from-sky-300 hover:to-emerald-300 text-slate-950 font-bold text-sm shadow-lg shadow-sky-500/25 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            <span>Upload CSV / JSON</span>
-            <input id="fileInput" type="file" accept=".csv,.json,.txt" class="hidden" onchange="handleFileUpload(event)" />
-          </label>
-        </div>
-      </div>
-
-      <!-- Optional Context Notes & Live Gemini API Bar -->
-      <div class="mt-4 pt-4 border-t border-slate-800/80 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-        <div class="lg:col-span-7 flex items-center gap-2">
-          <span class="text-xs font-mono text-slate-400 shrink-0">Context Goal:</span>
-          <input id="contextInput" type="text" value="Evaluate 10-year Tata Steel price trajectory, CAGR, max drawdown risk, and 6-quarter outlook."
-            class="w-full text-xs bg-space-950/90 border border-slate-700/80 rounded-lg px-3 py-1.5 text-slate-200 focus:outline-none focus:border-sky-400" />
-        </div>
-        <div class="lg:col-span-5 flex items-center gap-2">
-          <input id="geminiKeyInput" type="password" placeholder="Optional: Gemini 2.5 Flash API Key for live LLM narrative"
-            class="w-full text-xs bg-space-950/90 border border-slate-700/80 rounded-lg px-3 py-1.5 text-slate-200 focus:outline-none focus:border-sky-400" />
-          <button onclick="rerunAnalysis()" class="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-sky-300 border border-sky-400/30 transition">
-            Run Pipeline
+            <span>Upload File</span>
           </button>
+          <p class="text-xs text-slate-400">or drag &amp; drop a stock price history file anywhere on this card</p>
+          <p class="text-[11px] text-slate-400/90 max-w-md leading-relaxed">
+            Note: Non-equity datasets (such as retail orders, HR logs, or general sales tables) are automatically blocked by schema validation.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-space-950/75 text-sky-300 border border-sky-400/20">.CSV</span>
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-space-950/75 text-sky-300 border border-sky-400/20">.XLS</span>
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-space-950/75 text-sky-300 border border-sky-400/20">.XLSX</span>
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-space-950/75 text-sky-300 border border-sky-400/20">.PDF</span>
+          <span class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-space-950/75 text-sky-300 border border-sky-400/20">.JSON</span>
+        </div>
+
+        <div id="emptyErrorBanner" class="hidden text-left px-4 py-3.5 rounded-xl bg-rose-500/12 border border-rose-500/45 text-xs text-rose-100 space-y-1.5"></div>
+
+        <p class="text-[11px] text-slate-500">100% client-side equity analytics • Your files never leave your browser</p>
+      </div>
+    </section>
+
+    <!-- Active Dashboard View (Hidden until a file is uploaded) -->
+    <div id="dashboardView" class="hidden space-y-4">
+
+      <!-- Print-Only Executive Report Header -->
+      <div class="print-only border-b-2 border-slate-900 pb-2.5 mb-2">
+        <div class="flex items-end justify-between gap-4">
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-widest text-sky-700 font-bold">InsightPilot • Historical Equity Intelligence Brief</div>
+            <h1 id="printReportTitle" class="text-xl font-bold text-slate-900 leading-tight mt-0.5">Historical Stock &amp; Equity Report</h1>
+          </div>
+          <div id="printReportMeta" class="text-right text-[10px] font-mono text-slate-600"></div>
         </div>
       </div>
 
-      <!-- Validation Strip -->
-      <div id="validationStrip" class="mt-3 flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-300 bg-space-950/70 px-3.5 py-2 rounded-lg border border-slate-800">
+      <!-- Sleek Single-Row Active Dataset Bar -->
+      <section id="activeDatasetBar" class="glass-card rounded-2xl px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0 text-xs">
+          <span id="activeDatasetTitle" class="font-semibold text-white truncate max-w-md"></span>
+          <span class="text-slate-600 hidden sm:inline">•</span>
+          <span id="activeRecordCount" class="font-mono text-[11px] text-slate-300"></span>
+          <span id="activeDateRangeSep" class="text-slate-600 hidden sm:inline">•</span>
+          <span id="activeDateRange" class="font-mono text-[11px] text-slate-400"></span>
+          <span id="activeSheetWrap" class="hidden inline-flex items-center gap-1.5">
+            <span class="text-slate-600">•</span>
+            <label for="sheetSelector" class="text-[11px] font-mono text-slate-400">Sheet:</label>
+            <select id="sheetSelector" onchange="loadExcelSheet(this.value)"
+              class="text-[11px] font-mono bg-space-950 border border-sky-400/30 rounded-md px-2 py-0.5 text-sky-200 focus:outline-none focus:border-sky-400 cursor-pointer"></select>
+          </span>
+          <span class="text-slate-600">•</span>
+          <div class="inline-flex items-center gap-1.5">
+            <label for="metricSelector" class="text-[11px] font-mono text-slate-400">Metric:</label>
+            <select id="metricSelector" onchange="setPrimaryMetric(this.value)"
+              class="text-[11px] font-mono bg-space-950 border border-sky-400/35 rounded-md px-2 py-0.5 text-sky-200 focus:outline-none focus:border-sky-400 cursor-pointer">
+            </select>
+          </div>
+        </div>
+        <button type="button" onclick="triggerFilePicker()"
+          class="shrink-0 self-start lg:self-auto text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition inline-flex items-center gap-1.5 shadow-sm shadow-emerald-500/20 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span>Upload New File</span>
+        </button>
+      </section>
+
+      <!-- Inline Diagnostic Error Alert (active dashboard state) -->
+      <div id="errorBanner" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 font-mono"></div>
+
+      <!-- Structured 3-Part Executive Intelligence Brief -->
+      <section class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-sky-400 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-sky-400 font-semibold">Executive Intelligence Brief</span>
+            <span id="sliceContextBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-400/20">ALL</span>
+          </div>
+          <span id="timestampLabel" class="text-[11px] font-mono text-slate-400"></span>
+        </div>
+
+        <h1 id="heroHeadline" class="text-lg sm:text-xl font-bold text-white leading-snug"></h1>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div class="brief-tile rounded-xl p-3 border-t-2 border-t-sky-400/70">
+            <div class="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-sky-400 font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+              <span>Equity Verdict</span>
+            </div>
+            <p id="briefVerdict" class="mt-1.5 text-xs text-slate-200 leading-relaxed"></p>
+          </div>
+          <div class="brief-tile rounded-xl p-3 border-t-2 border-t-emerald-400/70">
+            <div class="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Primary Price Driver</span>
+            </div>
+            <p id="briefDriver" class="mt-1.5 text-xs text-slate-200 leading-relaxed"></p>
+          </div>
+          <div class="brief-tile rounded-xl p-3 border-t-2 border-t-rose-400/70">
+            <div class="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-rose-400 font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+              <span>Key Downside Risk</span>
+            </div>
+            <p id="briefRisk" class="mt-1.5 text-xs text-slate-200 leading-relaxed"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6-Card Executive KPI Grid (3x2 desktop, 2x3 tablet, 1x6 mobile) -->
+      <section id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <!-- Populated dynamically -->
-      </div>
-    </section>
+      </section>
 
-    <!-- Executive Hero Findings -->
-    <section class="glass-card rounded-2xl p-5 sm:p-6 border-l-4 border-l-sky-400">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <span class="text-xs font-mono uppercase tracking-wider text-sky-400">Executive Intelligence Brief</span>
-        <span id="timestampLabel" class="text-xs font-mono text-slate-400"></span>
-      </div>
-      <h1 id="heroHeadline" class="text-xl sm:text-2xl font-bold text-white leading-snug"></h1>
-      <p id="heroSubtext" class="mt-2 text-sm text-slate-300 leading-relaxed"></p>
-    </section>
-
-    <!-- 4-Card Executive KPI Grid -->
-    <section id="kpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <!-- Populated dynamically -->
-    </section>
-
-    <!-- Two-Column Intelligence & Forecasts View -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <!-- Left 8 Cols: Interactive Charts -->
-      <div class="lg:col-span-8 space-y-6">
-        <div class="glass-card rounded-2xl p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 id="mainChartTitle" class="text-base font-semibold text-white">Historical Trajectory, Moving Average & 6-Period Forecast</h3>
-              <p id="mainChartSubtitle" class="text-xs text-slate-400">Actual series vs. 4-period moving average and 95% confidence forecast band</p>
+      <!-- Two-Column Intelligence & Forecasts View -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 print-stack">
+        <!-- Left 8 Cols: Interactive Charts -->
+        <div class="lg:col-span-8 space-y-4">
+          <div class="glass-card rounded-2xl p-4">
+            <!-- Timeframe Filter Pills Bar -->
+            <div class="no-print flex flex-wrap items-center justify-between gap-2.5 pb-3 mb-3 border-b border-slate-800/80">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400 mr-1">Timeframe:</span>
+                <button type="button" data-tf="1Y" onclick="setTimeframe('1Y')" class="pill-btn">1Y</button>
+                <button type="button" data-tf="3Y" onclick="setTimeframe('3Y')" class="pill-btn">3Y</button>
+                <button type="button" data-tf="5Y" onclick="setTimeframe('5Y')" class="pill-btn">5Y</button>
+                <button type="button" data-tf="ALL" onclick="setTimeframe('ALL')" class="pill-btn active">ALL</button>
+              </div>
+              <div id="scenarioPills" class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                <!-- Populated dynamically -->
+              </div>
             </div>
-            <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-sky-500/10 text-sky-300 border border-sky-400/20">Interactive Hover Enabled</span>
-          </div>
-          <div class="h-72 sm:h-80 w-full">
-            <canvas id="primaryChart"></canvas>
-          </div>
-        </div>
 
-        <div class="glass-card rounded-2xl p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 id="secondaryChartTitle" class="text-base font-semibold text-white">Period-over-Period Growth % & Statistical Anomalies</h3>
-              <p class="text-xs text-slate-400">Amber/Red bars highlight Z-score deviations exceeding ±1.5σ</p>
+            <div class="mb-3">
+              <h3 id="mainChartTitle" class="text-sm sm:text-base font-semibold text-white">Historical Trajectory, Moving Average &amp; 3-Scenario Forecast</h3>
+              <p id="mainChartSubtitle" class="text-[11px] text-slate-400">Actual series vs. moving average, Bull/Base/Bear cases &amp; 95% confidence band</p>
+            </div>
+
+            <div class="chart-box-primary h-64 sm:h-72 w-full">
+              <canvas id="primaryChart"></canvas>
+            </div>
+
+            <p id="forecastMethodology" class="mt-2.5 pt-2 border-t border-slate-800/70 text-[10px] font-mono text-slate-400 leading-relaxed">
+              <!-- Populated dynamically -->
+            </p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 id="secondaryChartTitle" class="text-sm sm:text-base font-semibold text-white">Period-over-Period % Change &amp; Statistical Anomalies</h3>
+                <p id="secondaryChartSubtitle" class="text-[11px] text-slate-400">Amber/Rose bars highlight extreme period shifts and Z-score deviations</p>
+              </div>
+              <div class="no-print inline-flex items-center p-0.5 rounded-lg bg-space-950/90 border border-slate-800 gap-0.5">
+                <button type="button" id="secTogglePct" onclick="setSecondaryChartMode('pct')" class="pill-btn active !border-0">PoP % Change</button>
+                <button type="button" id="secToggleDd" onclick="setSecondaryChartMode('drawdown')" class="pill-btn !border-0">Drawdown Curve %</button>
+              </div>
+            </div>
+            <div class="chart-box-secondary h-52 w-full">
+              <canvas id="secondaryChart"></canvas>
             </div>
           </div>
-          <div class="h-56 w-full">
-            <canvas id="secondaryChart"></canvas>
+        </div>
+
+        <!-- Right 4 Cols: Context, Anomalies & Ranked Actions -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Top Synthesized Insights</h3>
+            <div id="insightsList" class="space-y-2"></div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-400">Equity Risk &amp; Volatility Monitor</h3>
+            <div id="risksList" class="space-y-2"></div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Ranked Strategic Actions</h3>
+            <div id="actionsList" class="space-y-2"></div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Right 4 Cols: Context, Anomalies & Ranked Actions -->
-      <div class="lg:col-span-4 space-y-6">
-        <div class="glass-card rounded-2xl p-5 space-y-4">
-          <h3 class="text-sm font-semibold uppercase tracking-wider text-sky-400">Top Synthesized Insights</h3>
-          <div id="insightsList" class="space-y-3"></div>
+      <!-- Collapsible Deep-Dive Data Table -->
+      <section class="glass-card rounded-2xl p-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-semibold text-white">Source Data Explorer</h3>
+            <p id="tableMeta" class="text-[11px] text-slate-400">Showing cleaned records used for computation</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="tableSearch" type="text" placeholder="Filter visible rows..." oninput="renderDataTable()"
+              class="text-xs bg-space-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:border-sky-400" />
+            <button onclick="toggleTable()" id="toggleTableBtn" class="text-[11px] font-mono px-2.5 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-slate-200 border border-slate-700 cursor-pointer">
+              Collapse
+            </button>
+          </div>
         </div>
+        <div id="tableWrapper" class="overflow-x-auto max-h-72 rounded-xl border border-slate-800">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="tableHead" class="bg-space-950 text-sky-300 font-mono sticky top-0"></thead>
+            <tbody id="tableBody" class="divide-y divide-slate-800/70 font-mono text-slate-300"></tbody>
+          </table>
+        </div>
+        <p class="print-only print-table-note hidden mt-1.5 text-[9px] font-mono text-slate-500">Print view displays up to the first 25 visible records for executive brevity.</p>
+      </section>
 
-        <div class="glass-card rounded-2xl p-5 space-y-4">
-          <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-400">Operational & Market Risk Monitor</h3>
-          <div id="risksList" class="space-y-3"></div>
-        </div>
-
-        <div class="glass-card rounded-2xl p-5 space-y-4">
-          <h3 class="text-sm font-semibold uppercase tracking-wider text-emerald-400">Ranked Strategic Actions</h3>
-          <div id="actionsList" class="space-y-2.5"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Collapsible Deep-Dive Data Table -->
-    <section class="glass-card rounded-2xl p-5">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <div>
-          <h3 class="text-base font-semibold text-white">Validated Dataset Explorer (Source of Truth)</h3>
-          <p id="tableMeta" class="text-xs text-slate-400">Showing cleaned records used for statistical computation</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <input id="tableSearch" type="text" placeholder="Filter rows..." oninput="renderDataTable()"
-            class="text-xs bg-space-950 border border-slate-700 rounded-lg px-3 py-1.5 text-slate-200 focus:outline-none focus:border-sky-400" />
-          <button onclick="toggleTable()" id="toggleTableBtn" class="text-xs font-mono px-3 py-1.5 rounded-lg bg-space-800 hover:bg-space-700 text-slate-200 border border-slate-700">
-            Collapse
-          </button>
-        </div>
-      </div>
-      <div id="tableWrapper" class="overflow-x-auto max-h-80 rounded-xl border border-slate-800">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead id="tableHead" class="bg-space-950 text-sky-300 font-mono sticky top-0"></thead>
-          <tbody id="tableBody" class="divide-y divide-slate-800/70 font-mono text-slate-300"></tbody>
-        </table>
-      </div>
-    </section>
+    </div>
 
   </main>
 
   <script>
-    const TATA_STEEL_CSV = `Date,Open,High,Low,Close,Volume,Regime_Note
-2017-03-31,42.50,49.80,39.10,48.25,184200000,Post-commodity cycle recovery
-2017-06-30,48.40,55.20,44.60,54.45,196500000,Domestic steel demand expansion
-2017-09-30,54.80,66.90,53.10,65.30,221400000,Global steel spread rally
-2017-12-31,65.50,73.80,63.20,72.10,208900000,Strong Q3 FY18 realization
-2018-03-31,72.40,78.60,56.40,57.10,264300000,Global tariff volatility pullback
-2018-06-30,57.30,62.40,51.80,56.75,198400000,Bhushan Steel acquisition integration
-2018-09-30,56.90,64.10,50.90,58.20,211700000,Margin stabilization
-2018-12-31,58.00,60.50,48.70,52.10,189300000,Auto sector slowdown headwind
-2019-03-31,52.00,54.80,44.20,52.10,176500000,Range-bound consolidation
-2019-06-30,52.30,55.90,45.60,50.40,182100000,European margin compression
-2019-09-30,50.10,50.80,32.40,36.15,245800000,Cyclical trough & weak global PMI
-2019-12-31,36.30,48.40,33.80,47.20,229600000,Inventory restocking rebound
-2020-03-31,47.50,49.20,25.10,26.95,412800000,COVID-19 lockdown shock (Max Drawdown)
-2020-06-30,27.10,35.40,25.80,32.65,368900000,Gradual domestic plant restart
-2020-09-30,32.80,44.60,31.90,36.00,334200000,Export volume surge
-2020-12-31,36.20,65.80,35.70,64.35,489500000,Infrastructure stimulus breakout
-2021-03-31,64.80,82.40,59.60,81.20,542100000,Deleveraging & supercycle momentum
-2021-06-30,81.90,124.60,80.50,116.65,618400000,Record EBITDA per ton
-2021-09-30,117.20,153.45,114.80,128.90,574300000,Peak cycle high & debt reduction
-2021-12-31,129.10,138.60,106.40,111.15,389200000,Coking coal input cost spike
-2022-03-31,111.50,138.90,104.20,130.70,415600000,Supply chain tightness rally
-2022-06-30,131.00,137.40,82.70,86.70,468900000,Export duty imposition shock
-2022-09-30,87.10,112.80,84.30,99.30,392400000,10:1 stock split & recovery
-2022-12-31,99.80,116.40,97.50,112.65,318700000,Export duty rollback boost
-2023-03-31,113.00,124.30,101.60,104.50,274500000,Kalinganagar Phase II capex progress
-2023-06-30,104.80,114.90,103.20,112.00,248900000,Steady domestic construction demand
-2023-09-30,112.40,134.80,111.50,128.90,312400000,UK Port Talbot decarbonization transition
-2023-12-31,129.20,141.20,114.60,139.60,346800000,Year-end institutional accumulation
-2024-03-31,140.00,159.10,131.40,155.85,388200000,Multi-year breakout above 2021 peak
-2024-06-30,156.40,184.60,153.20,174.00,456700000,All-time high run on India capex
-2024-09-30,174.50,177.80,144.30,168.55,362100000,Chinese steel dumping pressure
-2024-12-31,168.00,169.40,136.80,138.10,339400000,Global steel spread normalization
-2025-03-31,138.50,160.20,122.60,154.25,378500000,Safeguard duty proposal rebound
-2025-06-30,154.80,168.40,125.40,159.80,351200000,Kalinganagar blast furnace ramp-up
-2025-09-30,160.10,174.90,148.20,167.40,319800000,Domestic volume growth +8% YoY
-2025-12-31,167.80,179.50,152.10,171.20,304600000,Lower coking coal cost tailwind
-2026-03-31,171.60,186.40,161.30,178.90,328400000,FY26 EBITDA margin expansion
-2026-06-30,179.20,192.80,166.50,184.35,314900000,Sustained domestic infra orderbook
-2026-09-30,184.70,198.20,172.00,191.60,336200000,New 52-week high breakout
-2026-12-31,192.00,204.50,181.40,196.80,349100000,10-Year cycle high close`;
-
-    const SALES_BI_CSV = `Date,Revenue_USD,Orders,Return_Rate_Pct,Region,Segment_Note
-2024-01-31,142000,1180,2.1,West,Baseline Q1 launch
-2024-02-29,149500,1240,2.0,West,Steady organic growth
-2024-03-31,168000,1390,1.9,North,Enterprise renewals
-2024-04-30,161200,1320,2.3,South,Seasonal dip
-2024-05-31,175400,1450,2.1,West,Mid-market campaign
-2024-06-30,192800,1580,1.8,North,Q2 closing surge
-2024-07-31,188400,1540,2.4,East,Logistics bottleneck
-2024-08-31,204600,1670,2.0,West,Product v2 release
-2024-09-30,221500,1810,1.7,North,Q3 enterprise expansion
-2024-10-31,179000,1490,5.8,East,Anomaly: Carrier delay & refund spike
-2024-11-30,248900,2050,2.2,West,Festive peak volume
-2024-12-31,269400,2210,1.9,North,Record Q4 close
-2025-01-31,254000,2090,2.0,West,Strong Q1 retention
-2025-02-28,266800,2180,1.8,North,Automated onboarding lift
-2025-03-31,289500,2360,1.7,West,Q1 target beat (+14%)
-2025-04-30,281200,2290,2.1,South,Stable run-rate
-2025-05-31,304600,2470,1.9,North,New B2B tier adoption
-2025-06-30,328400,2640,1.6,West,Half-year record`;
+    const DEFAULT_ANALYSIS_GOAL = "Evaluate historical trajectory, true date-span CAGR, volatility, max drawdown risk, and 6-period scenario outlook.";
 
     let currentRows = [];
     let currentHeaders = [];
-    let currentDatasetName = "Tata Steel 10-Yr Historical Data (2017-2026)";
+    let currentDatasetName = "";
+    let currentSourceFormat = "";
+    let currentWorkbook = null;
+    let currentSheetNames = [];
+    let activeSheetName = "";
     let lastAnalysisOutput = null;
+    let lastLlmEnrichment = null;
     let primaryChartInstance = null;
     let secondaryChartInstance = null;
+    let activeTimeframe = 'ALL';
+    let selectedMetricCol = null;
+    let secondaryChartMode = 'pct';
+    let isPrintMode = false;
+    let currentVisibleRows = [];
+    let hasLoadedDataset = false;
+    let savedGeminiKey = "";
 
-    function parseCSV(text) {
-      const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
-      if (lines.length < 2) return { headers: [], rows: [] };
-      const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-      const rows = [];
-      for (let i = 1; i < lines.length; i++) {
-        const vals = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
-        const obj = {};
-        headers.forEach((h, idx) => {
-          const raw = vals[idx] ?? '';
-          const num = Number(raw);
-          obj[h] = (raw !== '' && !isNaN(num) && !h.toLowerCase().includes('date')) ? num : raw;
-        });
-        rows.push(obj);
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function cleanDatasetTitle(rawTitle, fileName = '') {
+      let title = String(rawTitle || '').trim();
+      const rawFile = String(fileName || '').trim();
+
+      // Remove parenthetical filenames like "(W3C Example Table.xls)" or "(export.csv)"
+      title = title.replace(/\s*\([^)]*\.(csv|xlsx?|pdf|json|txt|html?)\)/gi, '').trim();
+      // Remove trailing raw file extension
+      title = title.replace(/\.(csv|xlsx?|pdf|json|txt|html?)$/i, '').trim();
+      // Strip generic test artifact wording
+      title = title.replace(/\bW3C\s+Example\s+Table\b/gi, '').trim();
+      // Replace underscores with spaces and collapse repeated spaces/trailing dashes
+      title = title.replace(/_+/g, ' ').replace(/\s*[-–|]+\s*$/g, '').replace(/\s+/g, ' ').trim();
+
+      if (!title && rawFile) {
+        title = rawFile
+          .replace(/\.(csv|xlsx?|pdf|json|txt|html?)$/i, '')
+          .replace(/\bW3C\s+Example\s+Table\b/gi, '')
+          .replace(/_+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+      if (!title) return 'Uploaded Dataset';
+
+      // Title-case only if the cleaned string is entirely lowercase
+      if (title === title.toLowerCase()) {
+        title = title.replace(/\b([a-z])/g, (_, ch) => ch.toUpperCase());
+      }
+      return title;
+    }
+
+    function triggerFilePicker() {
+      const input = document.getElementById('fileInput');
+      if (input) input.click();
+    }
+
+    function setStatusBadge(text, tone = 'emerald', show = true) {
+      const badge = document.getElementById('statusBadge');
+      if (!badge) return;
+      if (!show) {
+        badge.classList.add('hidden');
+        return;
+      }
+      const toneMap = {
+        emerald: { wrap: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: 'bg-emerald-400' },
+        sky: { wrap: 'bg-sky-500/15 text-sky-300 border-sky-400/30', dot: 'bg-sky-400 animate-ping' },
+        rose: { wrap: 'bg-rose-500/15 text-rose-300 border-rose-400/30', dot: 'bg-rose-400' }
+      };
+      const t = toneMap[tone] || toneMap.emerald;
+      badge.className = `inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full border ${t.wrap}`;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${t.dot}"></span><span>${escapeHtml(text)}</span>`;
+    }
+
+    function showErrorBanner(msg) {
+      const activeEl = document.getElementById('errorBanner');
+      const emptyEl = document.getElementById('emptyErrorBanner');
+      if (!msg) {
+        activeEl.classList.add('hidden');
+        activeEl.textContent = '';
+        emptyEl.classList.add('hidden');
+        emptyEl.textContent = '';
+        return;
+      }
+      const target = hasLoadedDataset ? activeEl : emptyEl;
+      const other = hasLoadedDataset ? emptyEl : activeEl;
+      other.classList.add('hidden');
+      other.textContent = '';
+      const msgHtml = `<span class="font-semibold text-rose-300">⚠ </span>${escapeHtml(msg)}`;
+      target.innerHTML = msgHtml;
+      target.classList.remove('hidden');
+    }
+
+    function hideDashboardToEmptyState() {
+      const emptyState = document.getElementById('emptyUploadState');
+      const dashView = document.getElementById('dashboardView');
+      const exportActions = document.getElementById('exportActions');
+      dashView.classList.add('hidden');
+      exportActions.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+      hasLoadedDataset = false;
+      lastAnalysisOutput = null;
+      lastLlmEnrichment = null;
+      if (primaryChartInstance) { primaryChartInstance.destroy(); primaryChartInstance = null; }
+      if (secondaryChartInstance) { secondaryChartInstance.destroy(); secondaryChartInstance = null; }
+    }
+
+    function showUnsupportedDatasetAlert(headers) {
+      hideDashboardToEmptyState();
+      const emptyEl = document.getElementById('emptyErrorBanner');
+      const activeEl = document.getElementById('errorBanner');
+      activeEl.classList.add('hidden');
+      activeEl.textContent = '';
+
+      const previewCols = (headers && headers.length ? headers.slice(0, 6) : ['none']).map(h => escapeHtml(h)).join(', ');
+      emptyEl.innerHTML = `
+        <div class="flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+          </svg>
+          <div class="space-y-1">
+            <div class="font-semibold text-rose-300">Unsupported Dataset — Historical Stock &amp; Equity Data Required</div>
+            <p class="text-rose-100/90 leading-relaxed">
+              InsightPilot is built specifically for historical equity time-series and requires Date and Price/Close columns. Your uploaded file appears to be a non-equity dataset (detected columns: <span class="font-mono text-rose-200">${previewCols}</span>). Please upload an NSE/BSE or stock price history export.
+            </p>
+          </div>
+        </div>
+      `;
+      emptyEl.classList.remove('hidden');
+      setStatusBadge('Schema Blocked', 'rose', true);
+    }
+
+    function revealDashboard() {
+      const emptyState = document.getElementById('emptyUploadState');
+      const dashView = document.getElementById('dashboardView');
+      const exportActions = document.getElementById('exportActions');
+      const wasHidden = dashView.classList.contains('hidden');
+
+      emptyState.classList.add('hidden');
+      dashView.classList.remove('hidden');
+      exportActions.classList.remove('hidden');
+
+      if (wasHidden) {
+        dashView.classList.remove('dashboard-reveal');
+        void dashView.offsetWidth;
+        dashView.classList.add('dashboard-reveal');
+      }
+      hasLoadedDataset = true;
+    }
+
+    function toggleAiKeyPopover(event) {
+      if (event) event.stopPropagation();
+      const pop = document.getElementById('aiKeyPopover');
+      const input = document.getElementById('geminiKeyInput');
+      const willOpen = pop.classList.contains('hidden');
+      pop.classList.toggle('hidden');
+      if (willOpen) {
+        input.value = savedGeminiKey;
+        setTimeout(() => input.focus(), 20);
+      }
+    }
+
+    function closeAiKeyPopover() {
+      document.getElementById('aiKeyPopover').classList.add('hidden');
+    }
+
+    function updateAiKeyIndicator() {
+      const dot = document.getElementById('aiKeyDot');
+      const btn = document.getElementById('aiKeyBtn');
+      if (savedGeminiKey) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        btn.classList.add('border-emerald-500/40', 'text-emerald-200');
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+        btn.classList.remove('border-emerald-500/40', 'text-emerald-200');
+      }
+    }
+
+    function saveAiKey() {
+      savedGeminiKey = document.getElementById('geminiKeyInput').value.trim();
+      updateAiKeyIndicator();
+      closeAiKeyPopover();
+      if (hasLoadedDataset && currentRows.length >= 2) {
+        rerunAnalysis();
+      }
+    }
+
+    function clearAiKey() {
+      savedGeminiKey = '';
+      document.getElementById('geminiKeyInput').value = '';
+      updateAiKeyIndicator();
+      closeAiKeyPopover();
+      if (hasLoadedDataset && lastLlmEnrichment) {
+        lastLlmEnrichment = null;
+        refreshViewOnly();
+        setStatusBadge('', 'emerald', false);
+      }
+    }
+
+    function parseFlexibleDate(val) {
+      if (val instanceof Date && !isNaN(val)) return val.getTime();
+      if (typeof val === 'number' && val > 20000 && val < 80000) {
+        // Excel serial date
+        return Math.round((val - 25569) * 86400 * 1000);
+      }
+      const s = String(val || '').trim();
+      if (!s) return NaN;
+
+      // ISO YYYY-MM-DD or YYYY/MM/DD
+      let m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (m) {
+        return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      }
+
+      // DD Mon YYYY or DD-Mon-YYYY (e.g. "29 Dec 2026", "03-Jan-2022")
+      const months = {
+        jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+        jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+      };
+      m = s.match(/^(\d{1,2})[\s-]+([A-Za-z]{3,9})[\s,-]+(\d{2,4})$/);
+      if (m) {
+        const monIdx = months[m[2].slice(0, 3).toLowerCase()];
+        if (monIdx !== undefined) {
+          let yr = Number(m[3]);
+          if (yr < 100) yr += 2000;
+          return Date.UTC(yr, monIdx, Number(m[1]));
+        }
+      }
+
+      // DD-MM-YYYY or DD/MM/YYYY
+      m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (m) {
+        const p1 = Number(m[1]);
+        const p2 = Number(m[2]);
+        const yr = Number(m[3]);
+        if (p1 > 12) return Date.UTC(yr, p2 - 1, p1);
+        return Date.UTC(yr, p2 - 1, p1);
+      }
+
+      const fallback = Date.parse(s);
+      return isNaN(fallback) ? NaN : fallback;
+    }
+
+    function coerceCellValue(val, headerName) {
+      if (val instanceof Date && !isNaN(val)) {
+        return val.toISOString().slice(0, 10);
+      }
+      if (typeof val === 'number') return val;
+      if (val === null || val === undefined) return '';
+      const str = String(val).trim();
+      if (str === '') return '';
+      if (headerName && /date|time|month|year|quarter|period/i.test(headerName)) {
+        return str;
+      }
+      let cleaned = str.replace(/[₹$€£,\s%]/g, '');
+      if (/^\(\d+(\.\d+)?\)$/.test(cleaned)) {
+        cleaned = '-' + cleaned.slice(1, -1);
+      }
+      if (cleaned !== '' && !isNaN(Number(cleaned))) {
+        return Number(cleaned);
+      }
+      return str;
+    }
+
+    function normalizeRowsAndSort(rawHeaders, rawRows) {
+      const headers = rawHeaders.map((h, idx) => (h && String(h).trim()) ? String(h).trim() : `Column_${idx + 1}`);
+      let rows = rawRows
+        .map(r => {
+          const obj = {};
+          headers.forEach((h, idx) => {
+            const rawVal = Array.isArray(r) ? r[idx] : r[h];
+            obj[h] = coerceCellValue(rawVal, h);
+          });
+          return obj;
+        })
+        .filter(obj => Object.values(obj).some(v => v !== '' && v !== null && v !== undefined));
+
+      const dateCol = headers.find(h => /date|time|month|year|quarter|period/i.test(h));
+      if (dateCol && rows.length >= 3) {
+        const parsedDates = rows.map(r => parseFlexibleDate(r[dateCol]));
+        const validCount = parsedDates.filter(d => !isNaN(d)).length;
+        if (validCount >= Math.floor(rows.length * 0.7)) {
+          const paired = rows.map((row, i) => ({ row, ts: parsedDates[i] }));
+          paired.sort((a, b) => (isNaN(a.ts) ? 0 : a.ts) - (isNaN(b.ts) ? 0 : b.ts));
+          rows = paired.map(p => p.row);
+        }
       }
       return { headers, rows };
     }
 
-    function loadPreset(type) {
-      if (type === 'tata') {
-        currentDatasetName = "Tata Steel 10-Year Historical Equity Data (2017–2026)";
-        document.getElementById('contextInput').value = "Evaluate 10-year Tata Steel price trajectory, CAGR, max drawdown risk, and 6-quarter outlook.";
-        document.getElementById('btnPresetStock').className = "text-xs font-medium px-3 py-2 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/40 transition";
-        document.getElementById('btnPresetSales').className = "text-xs font-medium px-3 py-2 rounded-lg bg-space-800 text-slate-300 border border-slate-700 hover:border-sky-400/40 transition";
-        const parsed = parseCSV(TATA_STEEL_CSV);
-        currentHeaders = parsed.headers;
-        currentRows = parsed.rows;
-      } else {
-        currentDatasetName = "Enterprise SaaS & Retail Operations Dataset (2024–2025)";
-        document.getElementById('contextInput').value = "Identify revenue growth rate, refund/return anomalies, and 6-month revenue forecast.";
-        document.getElementById('btnPresetSales').className = "text-xs font-medium px-3 py-2 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/40 transition";
-        document.getElementById('btnPresetStock').className = "text-xs font-medium px-3 py-2 rounded-lg bg-space-800 text-slate-300 border border-slate-700 hover:border-sky-400/40 transition";
-        const parsed = parseCSV(SALES_BI_CSV);
-        currentHeaders = parsed.headers;
-        currentRows = parsed.rows;
+    // Native parser for HTML-table .xls exports (Equitypandit, Moneycontrol, Screener, W3C Example Table.xls)
+    function parseHtmlTableExcel(htmlText, fallbackName) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlText, 'text/html');
+      const tables = Array.from(doc.querySelectorAll('table'));
+      if (tables.length === 0) {
+        throw new Error("No HTML tables found inside this .xls file.");
       }
-      rerunAnalysis();
-    }
 
-    function handleFileUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      currentDatasetName = file.name;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const content = e.target.result;
-        if (file.name.toLowerCase().endsWith('.json')) {
-          try {
-            const json = JSON.parse(content);
-            const arr = Array.isArray(json) ? json : (json.data || json.records || []);
-            if (arr.length > 0) {
-              currentHeaders = Object.keys(arr[0]);
-              currentRows = arr;
-            }
-          } catch (err) {
-            alert("Invalid JSON file structure.");
+      // Pick the largest table on the page
+      tables.sort((a, b) => b.querySelectorAll('tr').length - a.querySelectorAll('tr').length);
+      const targetTable = tables[0];
+      const trs = Array.from(targetTable.querySelectorAll('tr'));
+
+      let detectedTitle = fallbackName;
+      let headerCells = null;
+      const dataMatrix = [];
+
+      trs.forEach(tr => {
+        const cells = Array.from(tr.querySelectorAll('th, td'));
+        if (cells.length === 0) return;
+
+        // Skip banner/title rows that span across the table (colspan > 1)
+        const hasBannerColspan = cells.some(c => Number(c.getAttribute('colspan') || 1) > 2);
+        if (hasBannerColspan) {
+          const headingEl = tr.querySelector('h1, h2, h3, h4');
+          if (headingEl && headingEl.textContent.trim()) {
+            detectedTitle = headingEl.textContent.trim();
+          }
+          return;
+        }
+
+        const rowTexts = cells.map(c => c.textContent.replace(/\s+/g, ' ').trim());
+        if (rowTexts.filter(t => t !== '').length < 2) return;
+
+        // First multi-column row with mostly non-numeric labels is the table header
+        if (!headerCells) {
+          const nonNumericCount = rowTexts.filter(t => isNaN(Number(t.replace(/[₹$€£,\s%()]/g, '')))).length;
+          if (nonNumericCount >= Math.ceil(rowTexts.length * 0.6)) {
+            headerCells = rowTexts;
             return;
           }
-        } else {
-          const parsed = parseCSV(content);
-          currentHeaders = parsed.headers;
-          currentRows = parsed.rows;
         }
-        rerunAnalysis();
+
+        if (headerCells && rowTexts.length === headerCells.length) {
+          dataMatrix.push(rowTexts);
+        } else if (!headerCells) {
+          dataMatrix.push(rowTexts);
+        }
+      });
+
+      if (!headerCells && dataMatrix.length > 1) {
+        headerCells = dataMatrix.shift();
+      }
+
+      if (!headerCells || dataMatrix.length === 0) {
+        throw new Error("Could not extract tabular rows from HTML-formatted .xls file.");
+      }
+
+      const normalized = normalizeRowsAndSort(headerCells, dataMatrix);
+      return {
+        ...normalized,
+        detectedTitle
+      };
+    }
+
+    function parseCSVLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) return { headers: [], rows: [] };
+      const rawHeaders = parseCSVLine(lines[0]).map(h => h.replace(/^"|"$/g, ''));
+      const rawRows = [];
+      for (let i = 1; i < lines.length; i++) {
+        const vals = parseCSVLine(lines[i]).map(v => v.replace(/^"|"$/g, ''));
+        const obj = {};
+        rawHeaders.forEach((h, idx) => { obj[h] = vals[idx] ?? ''; });
+        rawRows.push(obj);
+      }
+      return normalizeRowsAndSort(rawHeaders, rawRows);
+    }
+
+    function loadExcelSheet(sheetName) {
+      if (!currentWorkbook || !currentWorkbook.Sheets[sheetName]) return;
+      activeSheetName = sheetName;
+      selectedMetricCol = null;
+      activeTimeframe = 'ALL';
+      const sheet = currentWorkbook.Sheets[sheetName];
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+      const nonEmptyRows = matrix.filter(r => Array.isArray(r) && r.some(cell => cell !== '' && cell !== null && cell !== undefined));
+      if (nonEmptyRows.length < 2) {
+        showErrorBanner(`Sheet "${sheetName}" does not contain enough tabular rows.`);
+        return;
+      }
+      let headerIdx = nonEmptyRows.findIndex(r => r.filter(c => c !== '' && c !== null).length >= 2);
+      if (headerIdx < 0) headerIdx = 0;
+      const rawHeaders = nonEmptyRows[headerIdx].map((h, i) => (h !== '' && h !== null) ? String(h).trim() : `Col_${i + 1}`);
+      const dataMatrix = nonEmptyRows.slice(headerIdx + 1);
+      const normalized = normalizeRowsAndSort(rawHeaders, dataMatrix);
+      currentHeaders = normalized.headers;
+      currentRows = normalized.rows;
+      rerunAnalysis(true);
+    }
+
+    async function parsePDFBuffer(arrayBuffer) {
+      if (!window.pdfjsLib) {
+        throw new Error("PDF.js library could not load from CDN. Check your internet connection.");
+      }
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const allLineRows = [];
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const items = textContent.items.filter(it => it.str && it.str.trim().length > 0);
+
+        const lineBuckets = [];
+        items.forEach(item => {
+          const x = item.transform[4];
+          const y = item.transform[5];
+          const width = item.width || 0;
+          let bucket = lineBuckets.find(b => Math.abs(b.y - y) <= 4.5);
+          if (!bucket) {
+            bucket = { y, items: [] };
+            lineBuckets.push(bucket);
+          }
+          bucket.items.push({ x, width, str: item.str.trim() });
+        });
+
+        lineBuckets.sort((a, b) => b.y - a.y);
+
+        lineBuckets.forEach(bucket => {
+          bucket.items.sort((a, b) => a.x - b.x);
+          const cells = [];
+          let currentCell = '';
+          let prevRightEdge = null;
+
+          bucket.items.forEach(it => {
+            if (prevRightEdge !== null && (it.x - prevRightEdge) > 14) {
+              cells.push(currentCell.trim());
+              currentCell = it.str;
+            } else {
+              currentCell = currentCell ? (currentCell + ' ' + it.str) : it.str;
+            }
+            prevRightEdge = it.x + it.width;
+          });
+          if (currentCell.trim()) cells.push(currentCell.trim());
+          if (cells.length > 0) {
+            allLineRows.push({ page: pageNum, cells });
+          }
+        });
+      }
+
+      if (allLineRows.length === 0) {
+        throw new Error("No selectable text found in PDF (this PDF appears to be a scanned image without an OCR text layer).");
+      }
+
+      const tabularCandidates = allLineRows.filter(r => {
+        if (r.cells.length < 2) return false;
+        return r.cells.some(c => {
+          const cleaned = c.replace(/[₹$€£,\s%()]/g, '');
+          return cleaned !== '' && !isNaN(Number(cleaned));
+        });
+      });
+
+      if (tabularCandidates.length >= 3) {
+        const freq = {};
+        tabularCandidates.forEach(r => { freq[r.cells.length] = (freq[r.cells.length] || 0) + 1; });
+        const targetCols = Number(Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0]);
+        const matchedRows = tabularCandidates.filter(r => r.cells.length === targetCols);
+
+        const firstIdx = allLineRows.indexOf(matchedRows[0]);
+        let rawHeaders = null;
+        if (firstIdx > 0 && allLineRows[firstIdx - 1].cells.length === targetCols) {
+          const prevCells = allLineRows[firstIdx - 1].cells;
+          const allText = prevCells.every(c => isNaN(Number(c.replace(/[₹$€£,\s%]/g, ''))));
+          if (allText) rawHeaders = prevCells;
+        }
+        if (!rawHeaders) {
+          rawHeaders = Array.from({ length: targetCols }, (_, i) => i === 0 ? 'Period_or_Label' : `Metric_${i}`);
+        }
+        const matrix = matchedRows.map(r => r.cells);
+        const normalized = normalizeRowsAndSort(rawHeaders, matrix);
+        return { ...normalized, pageCount: pdf.numPages, mode: 'Table Extraction' };
+      }
+
+      const extractedPairs = [];
+      allLineRows.forEach((r, idx) => {
+        const joined = r.cells.join(' ');
+        const numMatch = joined.match(/([₹$€£]?\s?-?\d[\d,]*(\.\d+)?\s?%?)/g);
+        if (numMatch) {
+          const lastNumStr = numMatch[numMatch.length - 1];
+          const numVal = coerceCellValue(lastNumStr, 'Value');
+          const label = joined.replace(lastNumStr, '').replace(/[:\-–]+$/, '').trim() || `Item_${idx + 1}`;
+          if (typeof numVal === 'number' && label.length >= 2) {
+            extractedPairs.push({
+              Page: r.page,
+              Line_Item: label.slice(0, 60),
+              Extracted_Value: numVal
+            });
+          }
+        }
+      });
+
+      if (extractedPairs.length >= 2) {
+        return {
+          headers: ['Page', 'Line_Item', 'Extracted_Value'],
+          rows: extractedPairs,
+          pageCount: pdf.numPages,
+          mode: 'Key-Value Extraction'
+        };
+      }
+
+      throw new Error("Could not detect structured numeric rows or financial figures inside this PDF.");
+    }
+
+    function processUploadedFile(file) {
+      if (!file) return;
+      showErrorBanner(null);
+      currentDatasetName = cleanDatasetTitle(file.name, file.name);
+      currentWorkbook = null;
+      currentSheetNames = [];
+      activeSheetName = "";
+      selectedMetricCol = null;
+      activeTimeframe = 'ALL';
+      lastLlmEnrichment = null;
+
+      const lowerName = file.name.toLowerCase();
+      setStatusBadge(`Parsing ${cleanDatasetTitle(file.name, file.name)}...`, 'sky', true);
+
+      if (lowerName.endsWith('.xlsx') || lowerName.endsWith('.xls') || lowerName.endsWith('.html')) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const buffer = e.target.result;
+            const headBytes = new Uint8Array(buffer.slice(0, 600));
+            const headStr = new TextDecoder('utf-8', { fatal: false }).decode(headBytes).trim().toLowerCase();
+
+            // Check if .xls is actually an HTML table export (e.g., Equitypandit / Moneycontrol / Screener)
+            if (headStr.startsWith('<html') || headStr.startsWith('<!doctype') || headStr.includes('<table') || headStr.includes('urn:schemas-microsoft-com:office:excel')) {
+              const fullHtml = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(buffer));
+              const parsedHtml = parseHtmlTableExcel(fullHtml, file.name);
+              currentSourceFormat = "XLS (HTML Table)";
+              currentDatasetName = cleanDatasetTitle(parsedHtml.detectedTitle, file.name);
+              currentHeaders = parsedHtml.headers;
+              currentRows = parsedHtml.rows;
+              rerunAnalysis();
+              return;
+            }
+
+            if (!window.XLSX) throw new Error("SheetJS library not loaded from CDN.");
+            currentSourceFormat = lowerName.endsWith('.xlsx') ? 'XLSX' : 'XLS';
+            const data = new Uint8Array(buffer);
+            currentWorkbook = XLSX.read(data, { type: 'array', cellDates: true });
+            currentSheetNames = currentWorkbook.SheetNames || [];
+            if (currentSheetNames.length === 0) throw new Error("No worksheets found in Excel workbook.");
+            loadExcelSheet(currentSheetNames[0]);
+          } catch (err) {
+            showErrorBanner("Excel parsing failed: " + err.message);
+            setStatusBadge('Parse Error', 'rose', true);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
+      if (lowerName.endsWith('.pdf')) {
+        currentSourceFormat = 'PDF';
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+          try {
+            const pdfResult = await parsePDFBuffer(e.target.result);
+            currentSourceFormat = `PDF (${pdfResult.pageCount}p • ${pdfResult.mode})`;
+            currentHeaders = pdfResult.headers;
+            currentRows = pdfResult.rows;
+            rerunAnalysis();
+          } catch (err) {
+            showErrorBanner("PDF parsing failed: " + err.message);
+            setStatusBadge('PDF Error', 'rose', true);
+          }
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
+      // CSV / JSON / TXT
+      currentSourceFormat = lowerName.endsWith('.json') ? 'JSON' : 'CSV';
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const content = e.target.result;
+          if (lowerName.endsWith('.json')) {
+            const json = JSON.parse(content);
+            const arr = Array.isArray(json) ? json : (json.data || json.records || json.kpis || []);
+            if (!arr || arr.length === 0) throw new Error("JSON contains no array of records.");
+            const normalized = normalizeRowsAndSort(Object.keys(arr[0]), arr);
+            currentHeaders = normalized.headers;
+            currentRows = normalized.rows;
+          } else {
+            const parsed = parseCSV(content);
+            if (parsed.rows.length === 0) throw new Error("CSV file contains zero data rows.");
+            currentHeaders = parsed.headers;
+            currentRows = parsed.rows;
+          }
+          rerunAnalysis();
+        } catch (err) {
+          showErrorBanner("File parsing failed: " + err.message);
+          setStatusBadge('Parse Error', 'rose', true);
+        }
       };
       reader.readAsText(file);
     }
 
-    function detectColumns(headers, rows) {
-      const dateCol = headers.find(h => /date|time|month|year|quarter/i.test(h)) || headers[0];
-      const priorityNumeric = ['close', 'revenue_usd', 'revenue', 'sales', 'price', 'value', 'amount', 'orders'];
-      let metricCol = null;
-      for (const p of priorityNumeric) {
-        const match = headers.find(h => h.toLowerCase() === p || h.toLowerCase().includes(p));
-        if (match && typeof rows[0][match] === 'number') {
-          metricCol = match;
-          break;
-        }
-      }
-      if (!metricCol) {
-        metricCol = headers.find(h => typeof rows[0][h] === 'number') || headers[1];
-      }
-      const noteCol = headers.find(h => /note|regime|segment|region|status|remarks/i.test(h)) || null;
-      return { dateCol, metricCol, noteCol };
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      processUploadedFile(file);
     }
 
-    function computeAnalytics(headers, rows, datasetName, contextGoal) {
-      const { dateCol, metricCol, noteCol } = detectColumns(headers, rows);
-      const isCurrencyINR = /close|open|high|low|stock|tata/i.test(metricCol + datasetName);
-      const unitPrefix = isCurrencyINR ? '₹' : '$';
+    function normalizeHeaderForMatch(h) {
+      return String(h || '')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/[_\-./]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
 
-      // Data Quality Check (Upgrade 3 & Upgrade 1)
+    function isEquityDateHeader(h) {
+      const n = normalizeHeaderForMatch(h);
+      if (/\b(delivery|birth|hire|ship|due)\s*date\b/i.test(n)) return false;
+      return /\b(date|timestamp|datetime|time|month|year|period)\b/i.test(n) || /date|timestamp/i.test(n);
+    }
+
+    function isExcludedPriceHeader(h) {
+      const raw = String(h || '');
+      const n = normalizeHeaderForMatch(h);
+      return /(%|\bpct\b|percent|ratio|change|chg|diff|spread|discount|unit price|list price|retail price|sale price|total price|gross price|shipping|tax|profit|margin|salary|cost)/i.test(raw + ' ' + n);
+    }
+
+    function isEquityPriceHeader(h) {
+      if (isExcludedPriceHeader(h)) return false;
+      const n = normalizeHeaderForMatch(h);
+      return /\b(adj close|adjusted close|close price|closing price|close|ltp|last traded price|last traded|last price|last|price|open price|opening price|open|high price|high|low price|low|nav|vwap|settle|settlement)\b/i.test(n);
+    }
+
+    function isNonEquityHeader(h) {
+      const n = normalizeHeaderForMatch(h);
+      return /\b(order id|order no|order number|order date|order priority|delivery date|customer name|customer id|customer type|customer|client|discount|shipping cost|shipping|freight|salesperson|sales rep|store location|store|branch|product name|product|sku|sub category|category|region|invoice|receipt|payment method|payment|promotion|returned|return rate|employee|emp id|salary|department|hire date|gender|age|unit price|total price|quantity sold|total sales|gross sales|net sales|revenue|orders)\b/i.test(n);
+    }
+
+    function isEquityCoreHeader(h) {
+      if (isExcludedPriceHeader(h)) return false;
+      const n = normalizeHeaderForMatch(h);
+      return /\b(adj close|adjusted close|close|open|high|low|ltp|last traded|nav|vwap|volume|turnover|trades|deliverable|prev close|previous close|market cap|dividend|split)\b/i.test(n);
+    }
+
+    function validateEquitySchema(headers, rows) {
+      if (!headers || headers.length < 2 || !rows || rows.length < 2) {
+        return { valid: false, reason: 'Insufficient columns or rows for historical equity analysis.' };
+      }
+
+      const dateCols = headers.filter(isEquityDateHeader);
+      const numericCols = headers.filter(h => rows.filter(r => typeof r[h] === 'number' && !isNaN(r[h])).length >= 2);
+      const equityPriceCols = numericCols.filter(isEquityPriceHeader);
+      const nonEquityHits = headers.filter(isNonEquityHeader);
+      const equityCoreHits = headers.filter(isEquityCoreHeader);
+
+      if (dateCols.length === 0) {
+        return { valid: false, reason: 'Missing required Date/Time column.' };
+      }
+      if (equityPriceCols.length === 0) {
+        return { valid: false, reason: 'Missing required equity price column (Close, Price, LTP, Open, High, Low, or NAV).' };
+      }
+      if (nonEquityHits.length >= 3 || (nonEquityHits.length >= 2 && nonEquityHits.length >= equityCoreHits.length)) {
+        return { valid: false, reason: `Non-equity transactional columns detected: ${nonEquityHits.slice(0, 4).join(', ')}.` };
+      }
+      return { valid: true, dateCol: dateCols[0], equityPriceCols };
+    }
+
+    function detectNumericColumns(headers, rows, dateCol) {
+      return headers.filter(h => {
+        if (h === dateCol) return false;
+        const numericCount = rows.filter(r => typeof r[h] === 'number' && !isNaN(r[h])).length;
+        return numericCount >= 2;
+      });
+    }
+
+    function getEquityPricePriority(colName) {
+      if (isExcludedPriceHeader(colName)) return 999;
+      const n = normalizeHeaderForMatch(colName);
+      if (/^(adj close|adjusted close)$/.test(n)) return 1;
+      if (/^(close|close price|closing price)$/.test(n)) return 2;
+      if (/\b(adj close|adjusted close|close)\b/.test(n)) return 3;
+      if (/^(ltp|last traded price|last price|price)$/.test(n)) return 4;
+      if (/\b(ltp|price|last traded|last)\b/.test(n)) return 5;
+      if (/^(nav|vwap|settle|settlement)$/.test(n)) return 6;
+      if (/^(open|open price|opening price)$/.test(n)) return 7;
+      if (/^(high|high price)$/.test(n)) return 8;
+      if (/^(low|low price)$/.test(n)) return 9;
+      return 100;
+    }
+
+    function detectColumns(headers, rows) {
+      const dateCol = headers.find(isEquityDateHeader) || headers[0];
+      const numericCols = detectNumericColumns(headers, rows, dateCol);
+      let metricCol = null;
+      if (selectedMetricCol && numericCols.includes(selectedMetricCol)) {
+        metricCol = selectedMetricCol;
+      } else {
+        const rankedPrices = numericCols
+          .filter(isEquityPriceHeader)
+          .sort((a, b) => getEquityPricePriority(a) - getEquityPricePriority(b));
+        metricCol = rankedPrices[0] || numericCols.find(h => !isExcludedPriceHeader(h)) || numericCols[0] || headers[1] || headers[0];
+      }
+      const noteCol = headers.find(h => /note|regime|status|remarks|event/i.test(h)) || null;
+      return { dateCol, metricCol, noteCol, numericCols };
+    }
+
+    function getMetricMeta(metricCol, datasetName) {
+      const m = String(metricCol || '');
+      const isPercent = /(_pct|%|\bpct\b|percent|rate|ratio|margin|yield)/i.test(m);
+      const isVolumeOrCount = /\b(vol|volume|qty|quantity|shares|turnover|trades|deliverable)\b/i.test(m);
+      const isCurrencyUSD = /\b(usd|nyse|nasdaq|us\s*equity|eur|gbp)\b/i.test(m + ' ' + datasetName) && !/\b(inr|nse|bse)\b/i.test(m + ' ' + datasetName);
+      const isCurrencyINR = /\b(close|adj|open|high|low|price|ltp|last|nav|vwap|settle|tata|m&m|inr|rs|nse|bse|equity)\b/i.test(m + ' ' + datasetName) && !isCurrencyUSD;
+
+      if (isPercent) return { prefix: '', suffix: '%', kind: 'percent' };
+      if (isVolumeOrCount) return { prefix: '', suffix: '', kind: 'count' };
+      if (isCurrencyUSD) return { prefix: '$', suffix: '', kind: 'currency' };
+      if (isCurrencyINR) return { prefix: '₹', suffix: '', kind: 'currency' };
+      return { prefix: '', suffix: '', kind: 'number' };
+    }
+
+    function formatMetricValue(val, meta, compact = false) {
+      if (val === null || val === undefined || isNaN(val)) return '—';
+      const num = Number(val);
+      const absNum = Math.abs(num);
+      const sign = num < 0 ? '-' : '';
+      let formatted;
+      if (compact) {
+        if (absNum >= 1e9) formatted = (absNum / 1e9).toFixed(2) + 'B';
+        else if (absNum >= 1e6) formatted = (absNum / 1e6).toFixed(2) + 'M';
+        else if (absNum >= 1e4) formatted = (absNum / 1e3).toFixed(1) + 'K';
+        else formatted = absNum.toLocaleString(undefined, { maximumFractionDigits: absNum >= 100 ? 1 : 2 });
+      } else if (meta.kind === 'count' && absNum >= 1e6) {
+        formatted = (absNum / 1e6).toFixed(2) + 'M';
+      } else if (meta.kind === 'count' && absNum >= 1e4) {
+        formatted = (absNum / 1e3).toFixed(1) + 'K';
+      } else {
+        formatted = absNum.toLocaleString(undefined, { maximumFractionDigits: meta.kind === 'percent' ? 2 : (absNum >= 1000 ? 0 : 2) });
+      }
+      return `${sign}${meta.prefix}${formatted}${meta.suffix}`;
+    }
+
+    function getFullDatasetSpanYears(rows, dateCol) {
+      const timestamps = rows.map(r => parseFlexibleDate(r[dateCol])).filter(t => !isNaN(t)).sort((a, b) => a - b);
+      if (timestamps.length < 2) return 0;
+      return (timestamps[timestamps.length - 1] - timestamps[0]) / (365.25 * 24 * 3600 * 1000);
+    }
+
+    function filterRowsByTimeframe(rows, dateCol, tf) {
+      if (tf === 'ALL' || !rows.length) return { visibleRows: rows, appliedTf: 'ALL', isFallback: false };
+      const tfYears = tf === '1Y' ? 1 : (tf === '3Y' ? 3 : 5);
+      const dated = rows.map((row, idx) => ({ row, idx, ts: parseFlexibleDate(row[dateCol]) }));
+      const validTs = dated.filter(d => !isNaN(d.ts)).map(d => d.ts);
+      if (validTs.length < 2) {
+        return { visibleRows: rows, appliedTf: 'ALL', isFallback: true };
+      }
+      const maxTs = Math.max(...validTs);
+      // Small +7d buffer so quarterly/monthly endpoint matching includes the boundary period
+      const cutoffTs = maxTs - (tfYears * 365.25 + 7) * 86400 * 1000;
+      const sliced = dated.filter(d => !isNaN(d.ts) && d.ts >= cutoffTs).map(d => d.row);
+      if (sliced.length < 2) {
+        return { visibleRows: rows, appliedTf: 'ALL', isFallback: true };
+      }
+      return { visibleRows: sliced, appliedTf: tf, isFallback: false };
+    }
+
+    function computeAnalytics(headers, allRows, datasetName, contextGoal, timeframe = activeTimeframe) {
+      const { dateCol, metricCol, noteCol, numericCols } = detectColumns(headers, allRows);
+      const fullSpanYears = getFullDatasetSpanYears(allRows, dateCol);
+      const { visibleRows, appliedTf } = filterRowsByTimeframe(allRows, dateCol, timeframe);
+      currentVisibleRows = visibleRows;
+
+      const meta = getMetricMeta(metricCol, datasetName);
+      const unitPrefix = meta.prefix;
+      const unitSuffix = meta.suffix;
+
       let missingCells = 0;
-      rows.forEach(r => headers.forEach(h => { if (r[h] === '' || r[h] === null || r[h] === undefined) missingCells++; }));
-      const totalCells = rows.length * headers.length;
-      const qualityScore = Math.max(60, Math.round(100 - (missingCells / Math.max(1, totalCells)) * 100));
+      allRows.forEach(r => headers.forEach(h => { if (r[h] === '' || r[h] === null || r[h] === undefined) missingCells++; }));
+      const totalCells = Math.max(1, allRows.length * headers.length);
+      const qualityScore = Math.max(60, Math.round(100 - (missingCells / totalCells) * 100));
 
-      const series = rows.map((r, i) => ({
-        date: String(r[dateCol]),
-        value: Number(r[metricCol]) || 0,
-        note: noteCol ? String(r[noteCol] || '') : '',
-        raw: r
-      }));
+      const series = visibleRows
+        .filter(r => typeof r[metricCol] === 'number' && !isNaN(r[metricCol]))
+        .map(r => ({
+          date: String(r[dateCol]),
+          ts: parseFlexibleDate(r[dateCol]),
+          value: Number(r[metricCol]),
+          note: noteCol ? String(r[noteCol] || '') : '',
+          raw: r
+        }));
+
+      if (series.length < 2) {
+        throw new Error(`Found only ${series.length} numeric rows in column "${metricCol}". Ensure your file has at least 2 numeric rows.`);
+      }
 
       const values = series.map(s => s.value);
-      const firstVal = values[0] || 1;
-      const lastVal = values[values.length - 1] || 0;
-      const totalGrowthPct = ((lastVal - firstVal) / Math.abs(firstVal)) * 100;
+      const firstVal = values[0];
+      const lastVal = values[values.length - 1];
+      const denom = Math.abs(firstVal) > 1e-9 ? Math.abs(firstVal) : 1;
+      const totalGrowthPct = ((lastVal - firstVal) / denom) * 100;
 
-      // Estimate years for CAGR
-      const yearsSpan = Math.max(1, (values.length - 1) / 4);
-      const cagrPct = (Math.pow(Math.max(0.01, lastVal / Math.abs(firstVal)), 1 / yearsSpan) - 1) * 100;
+      // True calendar span for visible window
+      let yearsSpan = Math.max(0.25, (values.length - 1) / 4);
+      const firstTs = series[0].ts;
+      const lastTs = series[series.length - 1].ts;
+      if (!isNaN(firstTs) && !isNaN(lastTs) && lastTs > firstTs) {
+        yearsSpan = Math.max(0.1, (lastTs - firstTs) / (365.25 * 24 * 3600 * 1000));
+      }
+      const cagrPct = firstVal > 0 && lastVal > 0
+        ? (Math.pow(lastVal / firstVal, 1 / yearsSpan) - 1) * 100
+        : totalGrowthPct / Math.max(0.25, yearsSpan);
 
-      // Max Drawdown
+      // Peak-to-trough drawdown series (for underwater curve + max drawdown)
       let peak = values[0];
       let maxDrawdownPct = 0;
-      let peakDate = series[0]?.date || '';
-      let troughDate = series[0]?.date || '';
+      let peakDate = series[0].date;
+      let troughDate = series[0].date;
       let tempPeakDate = peakDate;
 
-      series.forEach(pt => {
+      const drawdownSeries = series.map(pt => {
         if (pt.value > peak) {
           peak = pt.value;
           tempPeakDate = pt.date;
         }
-        const dd = ((pt.value - peak) / peak) * 100;
+        const dd = peak > 0 ? ((pt.value - peak) / peak) * 100 : 0;
         if (dd < maxDrawdownPct) {
           maxDrawdownPct = dd;
           peakDate = tempPeakDate;
           troughDate = pt.date;
         }
+        return Number(dd.toFixed(2));
       });
+      const currentDrawdownPct = drawdownSeries[drawdownSeries.length - 1];
 
-      // Period-over-Period returns & Z-score Anomalies
+      // Cycle High / Low Range Position (visible slice)
+      let rangeMin = values[0], rangeMax = values[0];
+      let minDate = series[0].date, maxDate = series[0].date;
+      series.forEach(pt => {
+        if (pt.value < rangeMin) { rangeMin = pt.value; minDate = pt.date; }
+        if (pt.value > rangeMax) { rangeMax = pt.value; maxDate = pt.date; }
+      });
+      const rangePosPct = rangeMax > rangeMin ? ((lastVal - rangeMin) / (rangeMax - rangeMin)) * 100 : 100;
+
+      // Period-over-period % changes & sample volatility
       const pctChanges = series.map((pt, i) => {
         if (i === 0) return 0;
-        const prev = series[i - 1].value || 1;
+        const prev = series[i - 1].value;
+        if (Math.abs(prev) < 1e-9) return 0;
         return ((pt.value - prev) / Math.abs(prev)) * 100;
       });
-      const meanChange = pctChanges.reduce((a, b) => a + b, 0) / Math.max(1, pctChanges.length);
-      const stdChange = Math.sqrt(pctChanges.reduce((a, b) => a + Math.pow(b - meanChange, 2), 0) / Math.max(1, pctChanges.length)) || 1;
+      const activeChanges = pctChanges.slice(1);
+      const meanChange = activeChanges.reduce((a, b) => a + b, 0) / Math.max(1, activeChanges.length);
+      const variance = activeChanges.length > 1
+        ? activeChanges.reduce((a, b) => a + Math.pow(b - meanChange, 2), 0) / (activeChanges.length - 1)
+        : 0;
+      const stdChange = Math.sqrt(variance) || 0;
 
+      // Estimate observation frequency for annualizing volatility
+      const rawPeriodsPerYr = (series.length - 1) / Math.max(0.1, yearsSpan);
+      let periodsPerYear = rawPeriodsPerYr;
+      let freqLabel = 'custom';
+      if (rawPeriodsPerYr >= 180) { periodsPerYear = 252; freqLabel = 'daily'; }
+      else if (rawPeriodsPerYr >= 40) { periodsPerYear = 52; freqLabel = 'weekly'; }
+      else if (rawPeriodsPerYr >= 9) { periodsPerYear = 12; freqLabel = 'monthly'; }
+      else if (rawPeriodsPerYr >= 3) { periodsPerYear = 4; freqLabel = 'quarterly'; }
+      else { periodsPerYear = Math.max(1, rawPeriodsPerYr); freqLabel = 'annual'; }
+
+      const annualVolPct = stdChange * Math.sqrt(periodsPerYear);
+      const returnToRisk = annualVolPct > 0.01 ? (cagrPct / annualVolPct) : 0;
+
+      // Z-score anomaly detection on actual returns (index >= 1)
       const anomalies = [];
+      const anomalyStd = stdChange > 0.001 ? stdChange : 1;
       series.forEach((pt, i) => {
         if (i === 0) return;
-        const z = (pctChanges[i] - meanChange) / stdChange;
-        if (Math.abs(z) >= 1.55) {
+        const z = (pctChanges[i] - meanChange) / anomalyStd;
+        if (Math.abs(z) >= 1.8) {
           anomalies.push({
             date: pt.date,
             value: pt.value,
-            change_pct: Number(pctChanges[i].toFixed(1)),
+            change_pct: Number(pctChanges[i].toFixed(2)),
             z_score: Number(z.toFixed(2)),
-            severity: Math.abs(z) >= 2.2 ? 'high' : 'medium',
-            description: `${pt.date}: ${pctChanges[i] >= 0 ? '+' : ''}${pctChanges[i].toFixed(1)}% shift (${unitPrefix}${pt.value.toLocaleString()})`,
-            likely_cause: pt.note || (pctChanges[i] < 0 ? 'Macro/operational shock deviation' : 'Breakout volume & demand surge')
+            severity: Math.abs(z) >= 2.5 ? 'high' : 'medium',
+            description: `${pt.date}: ${pctChanges[i] >= 0 ? '+' : ''}${pctChanges[i].toFixed(2)}% (${formatMetricValue(pt.value, meta, true)})`,
+            likely_cause: pt.note || (pctChanges[i] < 0 ? `Downside shock (Z = ${z.toFixed(2)}σ)` : `Breakout surge (Z = +${z.toFixed(2)}σ)`)
           });
         }
       });
+      anomalies.sort((a, b) => Math.abs(b.z_score) - Math.abs(a.z_score));
 
-      // 4-Period Moving Average
+      // Adaptive Moving Average window
+      const maWindow = series.length > 100 ? 20 : Math.min(4, series.length);
       const movingAvg = values.map((_, idx) => {
-        const start = Math.max(0, idx - 3);
+        const start = Math.max(0, idx - (maWindow - 1));
         const slice = values.slice(start, idx + 1);
         return Number((slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(2));
       });
+      const lastMa = movingAvg[movingAvg.length - 1];
+      const vsMaPct = Math.abs(lastMa) > 1e-9 ? ((lastVal - lastMa) / Math.abs(lastMa)) * 100 : 0;
 
-      // Linear Regression + 6-Period Forecast (Upgrade 4)
-      const n = values.length;
-      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+      // OLS trailing regression + Residual Standard Error (SEE) for 3-scenario forecast & 95% PI
+      const recentSlice = values.slice(-Math.min(60, values.length));
+      const n = recentSlice.length;
+      const xMean = (n - 1) / 2;
+      const yMean = recentSlice.reduce((a, b) => a + b, 0) / n;
+      let sXX = 0, sXY = 0;
       for (let i = 0; i < n; i++) {
-        sumX += i;
-        sumY += values[i];
-        sumXY += i * values[i];
-        sumXX += i * i;
+        const dx = i - xMean;
+        sXX += dx * dx;
+        sXY += dx * (recentSlice[i] - yMean);
       }
-      const slope = (n * sumXY - sumX * sumY) / Math.max(1, (n * sumXX - sumX * sumX));
-      const intercept = (sumY - slope * sumX) / Math.max(1, n);
+      const slope = sXX > 0 ? sXY / sXX : 0;
+      const intercept = yMean - slope * xMean;
 
-      // Anchor forecast smoothly to latest actual value + trend slope
+      let sse = 0;
+      for (let i = 0; i < n; i++) {
+        const yHat = intercept + slope * i;
+        sse += Math.pow(recentSlice[i] - yHat, 2);
+      }
+      const see = n > 2 ? Math.sqrt(sse / (n - 2)) : Math.abs(lastVal) * (stdChange / 100 || 0.05);
+      // Fallback floor so perfectly linear slices still show a clean non-zero envelope
+      const effectiveSee = Math.max(see, Math.abs(lastVal) * 0.015);
+
       const predictions = [];
       for (let step = 1; step <= 6; step++) {
-        const projected = Math.max(0, lastVal + slope * step * 0.85);
-        const band = projected * (0.045 * Math.sqrt(step));
+        const xFuture = (n - 1) + step;
+        const base = Math.max(0, lastVal + slope * step * 0.85);
+        const leverage = sXX > 0 ? Math.pow(xFuture - xMean, 2) / sXX : 0;
+        const sePred = effectiveSee * Math.sqrt(1 + 1 / n + leverage) * Math.pow(step, 0.15);
+        const bull = base + 1.0 * sePred;
+        const bear = Math.max(0, base - 1.0 * sePred);
+        const upper95 = base + 1.96 * sePred;
+        const lower95 = Math.max(0, base - 1.96 * sePred);
+
         predictions.push({
-          period: `Forecast +${step}`,
-          mean: Number(projected.toFixed(2)),
-          lower_bound: Number(Math.max(0, projected - band).toFixed(2)),
-          upper_bound: Number((projected + band).toFixed(2))
+          period: `F+${step}`,
+          base: Number(base.toFixed(2)),
+          bull: Number(bull.toFixed(2)),
+          bear: Number(bear.toFixed(2)),
+          mean: Number(base.toFixed(2)),
+          lower_bound: Number(lower95.toFixed(2)),
+          upper_bound: Number(upper95.toFixed(2))
         });
       }
 
-      const forecastEnd = predictions[predictions.length - 1].mean;
-      const forecastUpsidePct = ((forecastEnd - lastVal) / Math.abs(lastVal)) * 100;
+      const finalPred = predictions[predictions.length - 1];
+      const baseUpsidePct = Math.abs(lastVal) > 1e-9 ? ((finalPred.base - lastVal) / Math.abs(lastVal)) * 100 : 0;
+      const bullUpsidePct = Math.abs(lastVal) > 1e-9 ? ((finalPred.bull - lastVal) / Math.abs(lastVal)) * 100 : 0;
+      const bearUpsidePct = Math.abs(lastVal) > 1e-9 ? ((finalPred.bear - lastVal) / Math.abs(lastVal)) * 100 : 0;
+
+      // Structured 3-part executive readout (deterministic baseline)
+      const trendLabel = cagrPct >= 15 ? 'Strong Bullish Expansion'
+        : (cagrPct >= 5 ? 'Constructive Uptrend'
+        : (cagrPct >= -5 ? 'Range-Bound Consolidation' : 'Cyclical Drawdown Pressure'));
+      const postureLabel = rangePosPct >= 80 ? 'near cycle highs'
+        : (rangePosPct >= 45 ? 'mid-cycle' : 'near cycle lows');
+      const verdictText = `${trendLabel}: ${metricCol} moved ${totalGrowthPct >= 0 ? '+' : ''}${totalGrowthPct.toFixed(1)}% (${cagrPct.toFixed(1)}% CAGR) across ${yearsSpan.toFixed(1)} yrs and currently trades ${postureLabel} (${rangePosPct.toFixed(0)}% of ${appliedTf} range) with a ${returnToRisk >= 0 ? '+' : ''}${returnToRisk.toFixed(2)}x return-to-risk ratio.`;
+
+      const topPositive = series
+        .map((pt, i) => ({ ...pt, chg: pctChanges[i] }))
+        .filter((p, i) => i > 0)
+        .sort((a, b) => b.chg - a.chg)[0];
+      const driverNote = topPositive?.note ? ` (${topPositive.note})` : '';
+      const driverText = `${metricCol} trades ${vsMaPct >= 0 ? '+' : ''}${vsMaPct.toFixed(1)}% ${vsMaPct >= 0 ? 'above' : 'below'} its ${maWindow}-period moving average (${formatMetricValue(lastMa, meta)}). Strongest surge occurred on ${topPositive ? topPositive.date : series[series.length - 1].date} (${topPositive && topPositive.chg >= 0 ? '+' : ''}${topPositive ? topPositive.chg.toFixed(1) : '0.0'}%)${driverNote}; Base case targets ${formatMetricValue(finalPred.base, meta)} (${baseUpsidePct >= 0 ? '+' : ''}${baseUpsidePct.toFixed(1)}%) in 6 periods.`;
+
+      const worstAnom = anomalies.find(a => a.change_pct < 0) || anomalies[0];
+      const riskText = `Peak-to-trough max drawdown reached ${maxDrawdownPct.toFixed(1)}% (${peakDate} → ${troughDate}) with ${annualVolPct.toFixed(1)}% annualized volatility (${freqLabel}). ${worstAnom ? `Worst flagged shift: ${worstAnom.date} (${worstAnom.change_pct >= 0 ? '+' : ''}${worstAnom.change_pct.toFixed(1)}%, Z=${worstAnom.z_score}σ).` : 'No extreme ±1.8σ downside outliers flagged.'} Bear scenario implies ${formatMetricValue(finalPred.bear, meta)} (${bearUpsidePct >= 0 ? '+' : ''}${bearUpsidePct.toFixed(1)}%).`;
+
+      const headline = `${datasetName}: ${totalGrowthPct >= 0 ? '+' : ''}${totalGrowthPct.toFixed(1)}% (${formatMetricValue(firstVal, meta, true)} → ${formatMetricValue(lastVal, meta, true)}) at ${cagrPct.toFixed(1)}% CAGR`;
+
+      const forecastMethodNote = `Forecast Methodology: Trailing OLS linear regression (n=${n}, slope=${slope >= 0 ? '+' : ''}${slope.toFixed(2)}/period, residual SEE=${formatMetricValue(effectiveSee, meta, true)}). Base Trend = damped linear projection (0.85× slope). Bull/Bear Scenarios = Base ± 1.0×SE_pred; Shaded 95% Band = Base ± 1.96×SE_pred, where SE_pred = SEE × √(1 + 1/n + (x−x̄)²/S_xx) × step^0.15.`;
 
       return {
         datasetName,
+        sourceFormat: currentSourceFormat,
         contextGoal,
         dateCol,
         metricCol,
+        numericCols,
+        noteCol,
+        meta,
         unitPrefix,
+        unitSuffix,
+        maWindow,
+        freqLabel,
+        appliedTf,
+        fullSpanYears: Number(fullSpanYears.toFixed(2)),
+        totalRowCount: allRows.length,
+        yearsSpan: Number(yearsSpan.toFixed(2)),
+        annualVolPct: Number(annualVolPct.toFixed(2)),
+        returnToRisk: Number(returnToRisk.toFixed(2)),
+        maxDrawdownPct: Number(maxDrawdownPct.toFixed(2)),
+        currentDrawdownPct: Number(currentDrawdownPct.toFixed(2)),
+        peakDate,
+        troughDate,
+        rangeMin,
+        rangeMax,
+        minDate,
+        maxDate,
+        rangePosPct: Number(rangePosPct.toFixed(1)),
+        slope: Number(slope.toFixed(4)),
+        see: Number(effectiveSee.toFixed(4)),
+        baseUpsidePct: Number(baseUpsidePct.toFixed(2)),
+        bullUpsidePct: Number(bullUpsidePct.toFixed(2)),
+        bearUpsidePct: Number(bearUpsidePct.toFixed(2)),
+        forecastMethodNote,
+        brief: {
+          headline,
+          verdict: verdictText,
+          growth_driver: driverText,
+          downside_risk: riskText
+        },
         data_quality: {
           score: qualityScore,
-          row_count: rows.length,
+          row_count: allRows.length,
+          visible_rows: visibleRows.length,
           column_count: headers.length,
           missing_cells: missingCells,
           confidence_level: qualityScore >= 90 ? 'High' : 'Medium'
         },
         kpis: [
           {
+            id: 'latest',
             name: `Latest ${metricCol}`,
-            display: `${unitPrefix}${lastVal.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-            change: `${totalGrowthPct >= 0 ? '+' : ''}${totalGrowthPct.toFixed(1)}% overall`,
+            sublabel: series[series.length - 1].date,
+            display: formatMetricValue(lastVal, meta),
+            change: `${totalGrowthPct >= 0 ? '+' : ''}${totalGrowthPct.toFixed(1)}% vs ${series[0].date}`,
             positive: totalGrowthPct >= 0
           },
           {
-            name: 'Compound Annual Growth (CAGR)',
-            display: `${cagrPct.toFixed(1)}%`,
-            change: `Across ${rows.length} periods`,
+            id: 'cagr',
+            name: `Annualized CAGR`,
+            sublabel: `${yearsSpan.toFixed(1)} Yrs (${appliedTf})`,
+            display: `${cagrPct >= 0 ? '+' : ''}${cagrPct.toFixed(1)}%`,
+            change: `${series.length.toLocaleString()} periods (${freqLabel})`,
             positive: cagrPct >= 0
           },
           {
-            name: 'Peak-to-Trough Max Drawdown',
+            id: 'drawdown',
+            name: 'Max Drawdown',
+            sublabel: 'Peak-to-Trough',
             display: `${maxDrawdownPct.toFixed(1)}%`,
             change: `${peakDate} → ${troughDate}`,
             positive: maxDrawdownPct > -25
           },
           {
-            name: '6-Period Projected Target',
-            display: `${unitPrefix}${forecastEnd.toLocaleString(undefined, { maximumFractionDigits: 2 })}`,
-            change: `${forecastUpsidePct >= 0 ? '+' : ''}${forecastUpsidePct.toFixed(1)}% projected`,
-            positive: forecastUpsidePct >= 0
+            id: 'forecast',
+            name: '6-Period Base Target',
+            sublabel: `Bull ${formatMetricValue(finalPred.bull, meta, true)} / Bear ${formatMetricValue(finalPred.bear, meta, true)}`,
+            display: formatMetricValue(finalPred.base, meta),
+            change: `${baseUpsidePct >= 0 ? '+' : ''}${baseUpsidePct.toFixed(1)}% base case`,
+            positive: baseUpsidePct >= 0
+          },
+          {
+            id: 'volatility',
+            name: 'Annualized Volatility (σ)',
+            sublabel: `Return / Risk: ${returnToRisk >= 0 ? '+' : ''}${returnToRisk.toFixed(2)}x`,
+            display: `${annualVolPct.toFixed(1)}%`,
+            change: `Return-to-Risk ${returnToRisk >= 0.75 ? 'Strong' : (returnToRisk >= 0.35 ? 'Moderate' : 'Elevated Risk')}`,
+            positive: returnToRisk >= 0.35
+          },
+          {
+            id: 'range',
+            name: 'Cycle High / Low Position',
+            sublabel: `${appliedTf} Range`,
+            display: `${rangePosPct.toFixed(0)}%`,
+            change: `${formatMetricValue(rangeMin, meta, true)} – ${formatMetricValue(rangeMax, meta, true)}`,
+            positive: rangePosPct >= 50,
+            rangePct: Math.max(0, Math.min(100, rangePosPct)),
+            rangeLow: formatMetricValue(rangeMin, meta, true),
+            rangeHigh: formatMetricValue(rangeMax, meta, true)
           }
         ],
         series,
         movingAvg,
         pctChanges,
+        drawdownSeries,
         anomalies,
         predictions
       };
     }
 
     async function enrichWithGeminiIfKeyProvided(analysis) {
-      const apiKey = document.getElementById('geminiKeyInput').value.trim();
+      const apiKey = savedGeminiKey;
       if (!apiKey) return null;
       try {
-        const prompt = `Analyze this structured summary for "${analysis.datasetName}" (Goal: ${analysis.contextGoal}). KPIs: ${JSON.stringify(analysis.kpis)}. Top anomalies: ${JSON.stringify(analysis.anomalies.slice(0, 3))}. Return JSON with keys: headline (string), summary (string), insights (array of 3 strings), actions (array of 3 strings).`;
+        const prompt = `Analyze this historical stock & equity summary for "${analysis.datasetName}" (Metric: ${analysis.metricCol}, Timeframe: ${analysis.appliedTf}, Format: ${analysis.sourceFormat}, Goal: ${analysis.contextGoal}). KPIs: ${JSON.stringify(analysis.kpis)}. Top anomalies: ${JSON.stringify(analysis.anomalies.slice(0, 3))}. Return JSON with keys: headline (string), verdict (string - Equity Verdict), growth_driver (string - Primary Price Driver), downside_risk (string - Key Downside Risk), insights (array of 3 concise equity strings), actions (array of 3 concise risk/portfolio action strings).`;
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -560,114 +1715,292 @@
       }
     }
 
+    function setTimeframe(tf) {
+      activeTimeframe = tf;
+      refreshViewOnly();
+    }
+
+    function setPrimaryMetric(col) {
+      selectedMetricCol = col;
+      refreshViewOnly();
+    }
+
+    function setSecondaryChartMode(mode) {
+      secondaryChartMode = mode;
+      updateSecondaryToggleUI();
+      if (lastAnalysisOutput) {
+        renderSecondaryChart(lastAnalysisOutput);
+      }
+    }
+
+    function updateSecondaryToggleUI() {
+      const btnPct = document.getElementById('secTogglePct');
+      const btnDd = document.getElementById('secToggleDd');
+      const title = document.getElementById('secondaryChartTitle');
+      const subtitle = document.getElementById('secondaryChartSubtitle');
+      if (secondaryChartMode === 'drawdown') {
+        btnPct.classList.remove('active');
+        btnDd.classList.add('active-emerald');
+        title.textContent = 'Cumulative Drawdown Underwater Curve (%)';
+        subtitle.textContent = 'Percentage decline below prior running peak — visualizes depth and recovery duration';
+      } else {
+        btnDd.classList.remove('active-emerald');
+        btnPct.classList.add('active');
+        title.textContent = 'Period-over-Period % Change & Statistical Anomalies';
+        subtitle.textContent = 'Amber/Rose bars highlight extreme period shifts and Z-score deviations exceeding ±1.8σ';
+      }
+    }
+
+    function refreshViewOnly() {
+      try {
+        showErrorBanner(null);
+        const analysis = computeAnalytics(currentHeaders, currentRows, currentDatasetName, DEFAULT_ANALYSIS_GOAL, activeTimeframe);
+        lastAnalysisOutput = { ...analysis, llmEnrichment: null };
+        renderDashboard(lastAnalysisOutput);
+      } catch (err) {
+        showErrorBanner(err.message);
+      }
+    }
+
     async function rerunAnalysis() {
-      const badge = document.getElementById('statusBadge');
-      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span><span>Analyzing...</span>`;
+      // Strict Equity Schema Gate — reject non-stock datasets before computing any metrics
+      const schemaCheck = validateEquitySchema(currentHeaders, currentRows);
+      if (!schemaCheck.valid) {
+        showUnsupportedDatasetAlert(currentHeaders);
+        return;
+      }
 
-      const contextGoal = document.getElementById('contextInput').value.trim();
-      const analysis = computeAnalytics(currentHeaders, currentRows, currentDatasetName, contextGoal);
-      const llmEnrichment = await enrichWithGeminiIfKeyProvided(analysis);
-      lastAnalysisOutput = { ...analysis, llmEnrichment };
+      if (savedGeminiKey) {
+        setStatusBadge('Enhancing with AI...', 'sky', true);
+      } else {
+        setStatusBadge('Analyzing...', 'sky', true);
+      }
 
-      renderDashboard(lastAnalysisOutput);
-      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>${llmEnrichment ? 'Gemini 2.5 Flash Live' : 'Validated & Ready'}</span>`;
+      try {
+        const analysis = computeAnalytics(currentHeaders, currentRows, currentDatasetName, DEFAULT_ANALYSIS_GOAL, activeTimeframe);
+        const llmEnrichment = await enrichWithGeminiIfKeyProvided(analysis);
+        lastLlmEnrichment = llmEnrichment;
+        lastAnalysisOutput = { ...analysis, llmEnrichment };
+
+        revealDashboard();
+        renderDashboard(lastAnalysisOutput);
+
+        if (llmEnrichment) {
+          setStatusBadge('Gemini AI Live', 'emerald', true);
+        } else {
+          setStatusBadge('', 'emerald', false);
+        }
+      } catch (err) {
+        showErrorBanner(err.message);
+        setStatusBadge('Error', 'rose', true);
+      }
+    }
+
+    function updateControlsUI(data) {
+      const selector = document.getElementById('metricSelector');
+      selector.innerHTML = data.numericCols.map(col =>
+        `<option value="${escapeHtml(col)}" ${col === data.metricCol ? 'selected' : ''}>${escapeHtml(col)}</option>`
+      ).join('');
+
+      document.querySelectorAll('[data-tf]').forEach(btn => {
+        const tf = btn.getAttribute('data-tf');
+        const isActive = tf === data.appliedTf;
+        btn.classList.toggle('active', isActive);
+        const tfYears = tf === '1Y' ? 1 : (tf === '3Y' ? 3 : (tf === '5Y' ? 5 : 0));
+        const unavailable = tf !== 'ALL' && data.fullSpanYears > 0 && data.fullSpanYears < (tfYears * 0.65);
+        btn.disabled = unavailable;
+        btn.title = unavailable ? `Dataset spans ${data.fullSpanYears.toFixed(1)} yrs` : `Slice to ${tf}`;
+      });
+
+      updateSecondaryToggleUI();
     }
 
     function renderDashboard(data) {
-      document.getElementById('timestampLabel').textContent = `Dataset: ${data.datasetName} • ${new Date().toLocaleString()}`;
-
-      // Validation Strip
-      document.getElementById('validationStrip').innerHTML = `
-        <span class="text-emerald-400 font-semibold">✓ SCHEMA PASS</span>
-        <span>• Rows: <strong class="text-white">${data.data_quality.row_count}</strong></span>
-        <span>• Columns: <strong class="text-white">${data.data_quality.column_count}</strong></span>
-        <span>• Primary Metric: <strong class="text-sky-300">${data.metricCol}</strong></span>
-        <span>• Quality Score: <strong class="text-emerald-300">${data.data_quality.score}/100 (${data.data_quality.confidence_level})</strong></span>
-        <span>• Anomalies Flagged: <strong class="text-amber-300">${data.anomalies.length}</strong></span>
-      `;
-
-      // Executive Hero
+      const nowStr = new Date().toLocaleString();
       const firstPt = data.series[0];
       const lastPt = data.series[data.series.length - 1];
-      document.getElementById('heroHeadline').textContent = data.llmEnrichment?.headline ||
-        `${data.datasetName}: ${data.kpis[0].change} cumulative expansion (${data.unitPrefix}${firstPt.value} → ${data.unitPrefix}${lastPt.value}) with ${data.kpis[1].display} CAGR`;
+      const dateRangeStr = firstPt && lastPt ? `${firstPt.date} – ${lastPt.date}` : '';
 
-      document.getElementById('heroSubtext').textContent = data.llmEnrichment?.summary ||
-        `Automated validation processed ${data.data_quality.row_count} records across ${data.data_quality.column_count} fields at ${data.data_quality.score}/100 data quality. Trend decomposition indicates ${data.kpis[3].change} trajectory over the next 6 periods, while Z-score monitoring isolated ${data.anomalies.length} statistically abnormal regime shifts requiring risk weighting.`;
+      // Sleek single-row active dataset bar
+      document.getElementById('activeDatasetTitle').textContent = data.datasetName;
+      document.getElementById('activeRecordCount').textContent =
+        data.appliedTf !== 'ALL'
+          ? `${data.data_quality.visible_rows.toLocaleString()} of ${data.totalRowCount.toLocaleString()} records`
+          : `${data.totalRowCount.toLocaleString()} records`;
+      document.getElementById('activeDateRange').textContent = dateRangeStr;
+      document.getElementById('activeDateRangeSep').classList.toggle('hidden', !dateRangeStr);
 
-      // KPI Grid
-      const kpiHtml = data.kpis.map(k => `
-        <div class="glass-card rounded-2xl p-4 flex flex-col justify-between">
-          <span class="text-xs text-slate-400 font-medium">${k.name}</span>
-          <div class="mt-2 font-mono text-2xl font-bold text-white">${k.display}</div>
-          <div class="mt-2 flex items-center gap-1.5 text-xs font-mono ${k.positive ? 'text-emerald-400' : 'text-amber-400'}">
-            <span>${k.positive ? '▲' : '▼'}</span>
-            <span>${k.change}</span>
+      const sheetWrap = document.getElementById('activeSheetWrap');
+      const sheetSel = document.getElementById('sheetSelector');
+      if (currentSheetNames.length > 1) {
+        sheetSel.innerHTML = currentSheetNames.map(s =>
+          `<option value="${escapeHtml(s)}" ${s === activeSheetName ? 'selected' : ''}>${escapeHtml(s)}</option>`
+        ).join('');
+        sheetWrap.classList.remove('hidden');
+      } else {
+        sheetWrap.classList.add('hidden');
+      }
+
+      document.getElementById('timestampLabel').textContent = `${data.sourceFormat} • ${nowStr}`;
+      document.getElementById('sliceContextBadge').textContent = `${data.appliedTf} • ${data.metricCol}`;
+
+      document.getElementById('printReportTitle').textContent = data.datasetName;
+      document.getElementById('printReportMeta').innerHTML = `Metric: ${escapeHtml(data.metricCol)} | Range: ${escapeHtml(data.appliedTf)} (${data.data_quality.visible_rows} of ${data.totalRowCount} records)<br/>${escapeHtml(dateRangeStr)} | ${escapeHtml(nowStr)}`;
+
+      updateControlsUI(data);
+      document.getElementById('heroHeadline').textContent = data.llmEnrichment?.headline || data.brief.headline;
+      document.getElementById('briefVerdict').textContent = data.llmEnrichment?.verdict || data.llmEnrichment?.summary || data.brief.verdict;
+      document.getElementById('briefDriver').textContent = data.llmEnrichment?.growth_driver || data.brief.growth_driver;
+      document.getElementById('briefRisk').textContent = data.llmEnrichment?.downside_risk || data.brief.downside_risk;
+
+      document.getElementById('kpiGrid').innerHTML = data.kpis.map(k => {
+        const rangeBar = k.id === 'range' ? `
+          <div class="mt-2">
+            <div class="relative h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div class="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-sky-500 to-emerald-400" style="width: ${k.rangePct}%;"></div>
+            </div>
+            <div class="mt-1 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span>L: ${escapeHtml(k.rangeLow)}</span>
+              <span>H: ${escapeHtml(k.rangeHigh)}</span>
+            </div>
           </div>
-        </div>
-      `).join('');
-      document.getElementById('kpiGrid').innerHTML = kpiHtml;
+        ` : '';
 
-      // Insights List
+        return `
+          <div class="glass-card rounded-2xl p-3.5 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-[11px] text-slate-300 font-medium">${escapeHtml(k.name)}</span>
+              <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(k.sublabel || '')}</span>
+            </div>
+            <div class="mt-1.5 font-mono text-2xl font-bold text-white tracking-tight">${escapeHtml(k.display)}</div>
+            ${rangeBar}
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px] font-mono ${k.positive ? 'text-emerald-400' : 'text-amber-400'}">
+              <span>${k.positive ? '▲' : '▼'}</span>
+              <span class="truncate">${escapeHtml(k.change)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const finalP = data.predictions[data.predictions.length - 1];
+      document.getElementById('scenarioPills').innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">Bull +6: ${escapeHtml(formatMetricValue(finalP.bull, data.meta, true))} (${data.bullUpsidePct >= 0 ? '+' : ''}${data.bullUpsidePct.toFixed(1)}%)</span>
+        <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">Base +6: ${escapeHtml(formatMetricValue(finalP.base, data.meta, true))} (${data.baseUpsidePct >= 0 ? '+' : ''}${data.baseUpsidePct.toFixed(1)}%)</span>
+        <span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-400/30">Bear +6: ${escapeHtml(formatMetricValue(finalP.bear, data.meta, true))} (${data.bearUpsidePct >= 0 ? '+' : ''}${data.bearUpsidePct.toFixed(1)}%)</span>
+      `;
+      document.getElementById('forecastMethodology').textContent = data.forecastMethodNote;
+
       const defaultInsights = [
-        `Long-term trajectory expanded ${data.kpis[0].change} from ${data.unitPrefix}${firstPt.value} (${firstPt.date}) to ${data.unitPrefix}${lastPt.value} (${lastPt.date}).`,
-        `4-period moving average confirms sustained structural support above historical median levels.`,
-        `6-period trend extrapolation projects ${data.kpis[3].display} (${data.kpis[3].change}) under baseline volatility assumptions.`
+        `Cumulative movement delivered ${data.kpis[0].change.split(' ')[0]} (${formatMetricValue(firstPt.value, data.meta)} on ${firstPt.date} → ${formatMetricValue(lastPt.value, data.meta)} on ${lastPt.date}), equating to ${data.kpis[1].display} annualized CAGR.`,
+        `${data.maWindow}-period moving average (${formatMetricValue(data.movingAvg[data.movingAvg.length - 1], data.meta)}) vs. ${data.annualVolPct.toFixed(1)}% annualized volatility (${data.returnToRisk >= 0 ? '+' : ''}${data.returnToRisk.toFixed(2)}x return-to-risk).`,
+        `3-scenario 6-period outlook spans ${formatMetricValue(finalP.bear, data.meta, true)} (Bear) to ${formatMetricValue(finalP.bull, data.meta, true)} (Bull) inside a 95% PI (${formatMetricValue(finalP.lower_bound, data.meta, true)}–${formatMetricValue(finalP.upper_bound, data.meta, true)}).`
       ];
       const insightsToRender = data.llmEnrichment?.insights || defaultInsights;
       document.getElementById('insightsList').innerHTML = insightsToRender.map((txt, idx) => `
-        <div class="p-3 rounded-xl bg-space-950/75 border border-sky-500/15 text-xs text-slate-200 leading-relaxed">
-          <span class="font-mono text-sky-400 font-semibold mr-1.5">0${idx + 1}.</span>${txt}
+        <div class="p-2.5 rounded-xl bg-space-950/75 border border-sky-500/15 text-xs text-slate-200 leading-relaxed">
+          <span class="font-mono text-sky-400 font-semibold mr-1.5">0${idx + 1}.</span>${escapeHtml(txt)}
         </div>
       `).join('');
 
-      // Risks List
       const risksToRender = data.anomalies.length > 0 ? data.anomalies.slice(0, 4) : [{
         severity: 'low',
-        description: 'No extreme ±1.5σ outliers detected in primary series.',
+        description: 'No extreme ±1.8σ outliers detected in visible slice.',
         likely_cause: 'Normal variance within historical confidence bands.'
       }];
       document.getElementById('risksList').innerHTML = risksToRender.map(r => `
-        <div class="p-3 rounded-xl bg-space-950/75 border ${r.severity === 'high' ? 'border-rose-500/35' : 'border-amber-500/25'} text-xs space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="font-mono font-semibold ${r.severity === 'high' ? 'text-rose-400' : 'text-amber-300'}">${r.description}</span>
-            <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded ${r.severity === 'high' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${r.severity}</span>
+        <div class="p-2.5 rounded-xl bg-space-950/75 border ${r.severity === 'high' ? 'border-rose-500/35' : 'border-amber-500/25'} text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-[11px] font-semibold ${r.severity === 'high' ? 'text-rose-400' : 'text-amber-300'}">${escapeHtml(r.description)}</span>
+            <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded shrink-0 ${r.severity === 'high' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(r.severity)}</span>
           </div>
-          <p class="text-slate-400">${r.likely_cause}</p>
+          <p class="text-[11px] text-slate-400">${escapeHtml(r.likely_cause)}</p>
         </div>
       `).join('');
 
-      // Ranked Actions List
       const defaultActions = [
-        `Size exposure around the ${data.kpis[2].display} historical drawdown tolerance band rather than chasing single-period spikes.`,
-        `Monitor 4-period moving average crossovers and Z-score deviations (>1.5σ) as early regime-change triggers.`,
-        `Export structured JSON & Markdown briefs for downstream portfolio or stakeholder review.`
+        `Anchor stop-loss / reserve buffers to the ${data.kpis[2].display} drawdown (${data.peakDate} → ${data.troughDate}) and monitor Bear case (${formatMetricValue(finalP.bear, data.meta, true)}).`,
+        `Track ${data.maWindow}-period moving average crossovers alongside Z-score spikes (>1.8σ) for early regime-shift alerts.`,
+        `Use "Print / Save PDF Brief" or export .MD / .JSON in the command bar for executive distribution.`
       ];
       const actionsToRender = data.llmEnrichment?.actions || defaultActions;
       document.getElementById('actionsList').innerHTML = actionsToRender.map((act, idx) => `
-        <div class="flex items-start gap-2.5 text-xs text-slate-300">
-          <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">P${idx + 1}</span>
-          <span class="leading-relaxed">${act}</span>
+        <div class="flex items-start gap-2 text-xs text-slate-300">
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">P${idx + 1}</span>
+          <span class="leading-relaxed">${escapeHtml(act)}</span>
         </div>
       `).join('');
+
+      document.getElementById('mainChartSubtitle').textContent =
+        `Actual ${data.metricCol} (${data.appliedTf}) vs. ${data.maWindow}-period MA, Bull/Base/Bear scenarios & shaded 95% confidence band`;
 
       renderCharts(data);
       renderDataTable();
     }
 
+    function getChartPalette() {
+      if (isPrintMode) {
+        return {
+          text: '#334155',
+          legend: '#0f172a',
+          grid: 'rgba(15, 23, 42, 0.10)',
+          tooltipBg: '#ffffff',
+          tooltipBorder: '#cbd5e1',
+          tooltipText: '#0f172a',
+          actual: '#0284c7',
+          actualFill: 'rgba(2, 132, 199, 0.10)',
+          ma: '#64748b',
+          bull: '#059669',
+          base: '#0369a1',
+          bear: '#be123c',
+          bandStroke: 'rgba(5, 150, 105, 0.30)',
+          bandFill: 'rgba(14, 165, 233, 0.10)',
+          ddStroke: '#be123c',
+          ddFill: 'rgba(190, 18, 60, 0.14)'
+        };
+      }
+      return {
+        text: '#94a3b8',
+        legend: '#cbd5e1',
+        grid: 'rgba(148, 163, 184, 0.08)',
+        tooltipBg: '#081224',
+        tooltipBorder: 'rgba(56, 189, 248, 0.4)',
+        tooltipText: '#f8fafc',
+        actual: '#38bdf8',
+        actualFill: 'rgba(56, 189, 248, 0.13)',
+        ma: '#94a3b8',
+        bull: '#10b981',
+        base: '#7dd3fc',
+        bear: '#f43f5e',
+        bandStroke: 'rgba(56, 189, 248, 0.25)',
+        bandFill: 'rgba(56, 189, 248, 0.09)',
+        ddStroke: '#fb7185',
+        ddFill: 'rgba(244, 63, 94, 0.20)'
+      };
+    }
+
     function renderCharts(data) {
+      renderPrimaryChart(data);
+      renderSecondaryChart(data);
+    }
+
+    function renderPrimaryChart(data) {
+      if (data.series.length === 0) return;
+      const p = getChartPalette();
       const actualLabels = data.series.map(s => s.date);
-      const forecastLabels = data.predictions.map(p => p.period);
+      const forecastLabels = data.predictions.map(pr => pr.period);
       const allLabels = [...actualLabels, ...forecastLabels];
+      const isDense = data.series.length > 120;
 
       const actualValues = [...data.series.map(s => s.value), ...Array(forecastLabels.length).fill(null)];
       const maValues = [...data.movingAvg, ...Array(forecastLabels.length).fill(null)];
 
       const bridgeStart = Array(actualLabels.length - 1).fill(null);
       const lastActual = data.series[data.series.length - 1].value;
-      const forecastMean = [...bridgeStart, lastActual, ...data.predictions.map(p => p.mean)];
-      const forecastUpper = [...bridgeStart, lastActual, ...data.predictions.map(p => p.upper_bound)];
-      const forecastLower = [...bridgeStart, lastActual, ...data.predictions.map(p => p.lower_bound)];
+      const forecastUpper95 = [...bridgeStart, lastActual, ...data.predictions.map(pr => pr.upper_bound)];
+      const forecastLower95 = [...bridgeStart, lastActual, ...data.predictions.map(pr => pr.lower_bound)];
+      const forecastBull = [...bridgeStart, lastActual, ...data.predictions.map(pr => pr.bull)];
+      const forecastBase = [...bridgeStart, lastActual, ...data.predictions.map(pr => pr.base)];
+      const forecastBear = [...bridgeStart, lastActual, ...data.predictions.map(pr => pr.bear)];
 
       if (primaryChartInstance) primaryChartInstance.destroy();
       const ctx1 = document.getElementById('primaryChart').getContext('2d');
@@ -679,74 +2012,188 @@
             {
               label: `Actual ${data.metricCol}`,
               data: actualValues,
-              borderColor: '#38bdf8',
-              backgroundColor: 'rgba(56, 189, 248, 0.14)',
-              borderWidth: 2.5,
-              pointRadius: 2.5,
+              borderColor: p.actual,
+              backgroundColor: p.actualFill,
+              borderWidth: isDense ? 1.8 : 2.4,
+              pointRadius: isDense ? 0 : 2.2,
               pointHoverRadius: 5,
               fill: true,
-              tension: 0.25
+              tension: 0.16,
+              order: 1
             },
             {
-              label: '4-Period Moving Avg',
+              label: `${data.maWindow}-Period MA`,
               data: maValues,
-              borderColor: '#94a3b8',
+              borderColor: p.ma,
               borderWidth: 1.5,
               borderDash: [4, 4],
               pointRadius: 0,
-              tension: 0.3
+              tension: 0.25,
+              order: 2
             },
             {
-              label: 'Projected Mean Forecast',
-              data: forecastMean,
-              borderColor: '#10b981',
-              borderWidth: 2.5,
-              borderDash: [6, 4],
+              label: 'Bull Case (+1σ)',
+              data: forecastBull,
+              borderColor: p.bull,
+              borderWidth: 2,
+              borderDash: [5, 3],
+              pointRadius: 2.5,
+              pointHoverRadius: 4.5,
+              fill: false,
+              tension: 0.2,
+              order: 1
+            },
+            {
+              label: 'Base Trend',
+              data: forecastBase,
+              borderColor: p.base,
+              borderWidth: 2.4,
+              borderDash: [6, 3],
               pointRadius: 3,
-              tension: 0.2
+              pointHoverRadius: 5,
+              fill: false,
+              tension: 0.2,
+              order: 0
             },
             {
-              label: 'Upper 95% Band',
-              data: forecastUpper,
-              borderColor: 'rgba(16, 185, 129, 0.35)',
-              backgroundColor: 'rgba(16, 185, 129, 0.08)',
-              borderWidth: 1,
-              pointRadius: 0,
-              fill: '+1'
+              label: 'Bear Case (−1σ)',
+              data: forecastBear,
+              borderColor: p.bear,
+              borderWidth: 2,
+              borderDash: [5, 3],
+              pointRadius: 2.5,
+              pointHoverRadius: 4.5,
+              fill: false,
+              tension: 0.2,
+              order: 1
             },
             {
-              label: 'Lower 95% Band',
-              data: forecastLower,
-              borderColor: 'rgba(16, 185, 129, 0.35)',
+              label: 'Upper 95% CI',
+              data: forecastUpper95,
+              borderColor: p.bandStroke,
+              backgroundColor: p.bandFill,
               borderWidth: 1,
               pointRadius: 0,
-              fill: false
+              fill: '+1',
+              order: 4
+            },
+            {
+              label: 'Lower 95% CI',
+              data: forecastLower95,
+              borderColor: p.bandStroke,
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: false,
+              order: 4
             }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: isPrintMode ? false : { duration: isDense ? 220 : 420 },
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { labels: { color: '#cbd5e1', font: { family: 'Inter', size: 11 } } },
+            legend: {
+              labels: {
+                color: p.legend,
+                boxWidth: 12,
+                padding: 10,
+                font: { family: 'Inter', size: 10 }
+              }
+            },
             tooltip: {
-              backgroundColor: '#081224',
-              borderColor: 'rgba(56, 189, 248, 0.4)',
+              backgroundColor: p.tooltipBg,
+              titleColor: p.tooltipText,
+              bodyColor: p.tooltipText,
+              borderColor: p.tooltipBorder,
               borderWidth: 1,
-              titleFont: { family: 'JetBrains Mono' },
-              bodyFont: { family: 'JetBrains Mono' }
+              titleFont: { family: 'JetBrains Mono', size: 11 },
+              bodyFont: { family: 'JetBrains Mono', size: 11 },
+              callbacks: {
+                label: function(ctx) {
+                  if (ctx.parsed.y === null || ctx.parsed.y === undefined) return null;
+                  return `${ctx.dataset.label}: ${formatMetricValue(ctx.parsed.y, data.meta)}`;
+                }
+              }
             }
           },
           scales: {
-            x: { ticks: { color: '#94a3b8', maxRotation: 45, font: { size: 10 } }, grid: { color: 'rgba(148, 163, 184, 0.08)' } },
-            y: { ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 } }, grid: { color: 'rgba(148, 163, 184, 0.08)' } }
+            x: { ticks: { color: p.text, maxTicksLimit: 12, maxRotation: 40, font: { size: 10 } }, grid: { color: p.grid } },
+            y: {
+              ticks: {
+                color: p.text,
+                font: { family: 'JetBrains Mono', size: 10 },
+                callback: v => formatMetricValue(v, data.meta, true)
+              },
+              grid: { color: p.grid }
+            }
           }
         }
       });
+    }
+
+    function renderSecondaryChart(data) {
+      if (data.series.length === 0) return;
+      const p = getChartPalette();
+      const actualLabels = data.series.map(s => s.date);
+      const isDense = data.series.length > 120;
 
       if (secondaryChartInstance) secondaryChartInstance.destroy();
       const ctx2 = document.getElementById('secondaryChart').getContext('2d');
+
+      if (secondaryChartMode === 'drawdown') {
+        secondaryChartInstance = new Chart(ctx2, {
+          type: 'line',
+          data: {
+            labels: actualLabels,
+            datasets: [{
+              label: 'Drawdown from Peak (%)',
+              data: data.drawdownSeries,
+              borderColor: p.ddStroke,
+              backgroundColor: p.ddFill,
+              borderWidth: isDense ? 1.5 : 2,
+              pointRadius: isDense ? 0 : 2,
+              pointHoverRadius: 4.5,
+              fill: 'origin',
+              tension: 0.16
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: isPrintMode ? false : { duration: isDense ? 220 : 420 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: p.tooltipBg,
+                titleColor: p.tooltipText,
+                bodyColor: p.tooltipText,
+                borderColor: p.tooltipBorder,
+                borderWidth: 1,
+                callbacks: {
+                  label: ctx => `Drawdown: ${ctx.parsed.y.toFixed(2)}%`,
+                  afterLabel: ctx => {
+                    const note = data.series[ctx.dataIndex]?.note;
+                    return note ? `Context: ${note}` : '';
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { ticks: { color: p.text, maxTicksLimit: 12, font: { size: 10 } }, grid: { display: false } },
+              y: {
+                max: 0,
+                ticks: { color: p.text, font: { family: 'JetBrains Mono', size: 10 }, callback: v => v + '%' },
+                grid: { color: p.grid }
+              }
+            }
+          }
+        });
+        return;
+      }
+
       secondaryChartInstance = new Chart(ctx2, {
         type: 'bar',
         data: {
@@ -754,20 +2201,24 @@
           datasets: [{
             label: 'Period-over-Period Change (%)',
             data: data.pctChanges.map(v => Number(v.toFixed(2))),
-            backgroundColor: data.pctChanges.map(v => v <= -15 ? 'rgba(244, 63, 94, 0.8)' : (v >= 25 ? 'rgba(245, 158, 11, 0.85)' : (v >= 0 ? 'rgba(16, 185, 129, 0.7)' : 'rgba(148, 163, 184, 0.45)'))),
-            borderRadius: 4
+            backgroundColor: data.pctChanges.map(v => v <= -15 ? 'rgba(244, 63, 94, 0.90)' : (v <= -3.5 ? 'rgba(244, 63, 94, 0.68)' : (v >= 15 ? 'rgba(245, 158, 11, 0.90)' : (v >= 0 ? 'rgba(16, 185, 129, 0.72)' : 'rgba(148, 163, 184, 0.45)')))),
+            borderRadius: isDense ? 0 : 4
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          animation: isPrintMode ? false : { duration: isDense ? 220 : 420 },
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: '#081224',
-              borderColor: 'rgba(56, 189, 248, 0.4)',
+              backgroundColor: p.tooltipBg,
+              titleColor: p.tooltipText,
+              bodyColor: p.tooltipText,
+              borderColor: p.tooltipBorder,
               borderWidth: 1,
               callbacks: {
+                label: ctx => `PoP Change: ${ctx.parsed.y >= 0 ? '+' : ''}${ctx.parsed.y.toFixed(2)}%`,
                 afterLabel: function(ctx) {
                   const note = data.series[ctx.dataIndex]?.note;
                   return note ? `Context: ${note}` : '';
@@ -776,23 +2227,30 @@
             }
           },
           scales: {
-            x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
-            y: { ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 10 }, callback: v => v + '%' }, grid: { color: 'rgba(148, 163, 184, 0.08)' } }
+            x: { ticks: { color: p.text, maxTicksLimit: 12, font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: p.text, font: { family: 'JetBrains Mono', size: 10 }, callback: v => v + '%' }, grid: { color: p.grid } }
           }
         }
       });
     }
 
     function renderDataTable() {
+      const sourceRows = currentVisibleRows.length ? currentVisibleRows : currentRows;
       const query = document.getElementById('tableSearch').value.toLowerCase();
-      const filtered = currentRows.filter(row =>
+      const filtered = sourceRows.filter(row =>
         currentHeaders.some(h => String(row[h]).toLowerCase().includes(query))
       );
-      document.getElementById('tableMeta').textContent = `Showing ${filtered.length} of ${currentRows.length} validated records`;
-      document.getElementById('tableHead').innerHTML = `<tr>${currentHeaders.map(h => `<th class="px-3 py-2.5 border-b border-slate-800">${h}</th>`).join('')}</tr>`;
-      document.getElementById('tableBody').innerHTML = filtered.map(r => `
+      const displaySlice = filtered.slice(0, 250);
+      const sliceNote = activeTimeframe !== 'ALL' && sourceRows.length < currentRows.length
+        ? ` • ${activeTimeframe} slice (${sourceRows.length} of ${currentRows.length})`
+        : '';
+      document.getElementById('tableMeta').textContent = filtered.length > 250
+        ? `Showing top 250 of ${filtered.length.toLocaleString()} matching records (${currentSourceFormat}${sliceNote})`
+        : `Showing ${filtered.length.toLocaleString()} of ${sourceRows.length.toLocaleString()} visible records (${currentSourceFormat}${sliceNote})`;
+      document.getElementById('tableHead').innerHTML = `<tr>${currentHeaders.map(h => `<th class="px-3 py-2 border-b border-slate-800 whitespace-nowrap">${escapeHtml(h)}</th>`).join('')}</tr>`;
+      document.getElementById('tableBody').innerHTML = displaySlice.map(r => `
         <tr class="hover:bg-sky-500/5">
-          ${currentHeaders.map(h => `<td class="px-3 py-2 whitespace-nowrap">${r[h]}</td>`).join('')}
+          ${currentHeaders.map(h => `<td class="px-3 py-1.5 whitespace-nowrap">${escapeHtml(r[h])}</td>`).join('')}
         </tr>
       `).join('');
     }
@@ -802,6 +2260,18 @@
       const btn = document.getElementById('toggleTableBtn');
       const hidden = wrap.classList.toggle('hidden');
       btn.textContent = hidden ? 'Expand' : 'Collapse';
+    }
+
+    function printExecutiveBrief() {
+      isPrintMode = true;
+      if (lastAnalysisOutput) renderCharts(lastAnalysisOutput);
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => {
+          isPrintMode = false;
+          if (lastAnalysisOutput) renderCharts(lastAnalysisOutput);
+        }, 200);
+      }, 80);
     }
 
     function triggerDownload(filename, content, mimeType) {
@@ -820,43 +2290,130 @@
       if (!lastAnalysisOutput) return;
       const d = lastAnalysisOutput;
       const md = [
-        `# InsightPilot Executive Intelligence Report`,
-        `**Dataset:** ${d.datasetName}  `,
+        `# InsightPilot Historical Equity Intelligence Brief`,
+        `**Dataset:** ${d.datasetName} (${d.sourceFormat})  `,
+        `**Metric / Timeframe:** ${d.metricCol} • ${d.appliedTf} (${d.data_quality.visible_rows}/${d.totalRowCount} rows)  `,
         `**Generated:** ${new Date().toISOString()}  `,
         `**Data Quality Score:** ${d.data_quality.score}/100 (${d.data_quality.row_count} rows, ${d.data_quality.column_count} columns)`,
         ``,
-        `## Executive Summary`,
-        `${document.getElementById('heroHeadline').textContent}`,
+        `## Executive Readout`,
+        `**${document.getElementById('heroHeadline').textContent}**`,
         ``,
-        `${document.getElementById('heroSubtext').textContent}`,
+        `- **Equity Verdict:** ${document.getElementById('briefVerdict').textContent}`,
+        `- **Primary Price Driver:** ${document.getElementById('briefDriver').textContent}`,
+        `- **Key Downside Risk:** ${document.getElementById('briefRisk').textContent}`,
         ``,
-        `## Key Performance Indicators`,
-        ...d.kpis.map(k => `- **${k.name}:** ${k.display} (${k.change})`),
+        `## Key Performance Indicators (6-Card Executive View)`,
+        ...d.kpis.map(k => `- **${k.name} (${k.sublabel || ''}):** ${k.display} — ${k.change}`),
         ``,
         `## Flagged Statistical Anomalies`,
-        ...(d.anomalies.length ? d.anomalies.map(a => `- **[${a.severity.toUpperCase()}]** ${a.description} — *${a.likely_cause}*`) : ['- No severe anomalies detected.']),
+        ...(d.anomalies.length ? d.anomalies.slice(0, 10).map(a => `- **[${a.severity.toUpperCase()}]** ${a.description} — *${a.likely_cause}*`) : ['- No severe anomalies detected.']),
         ``,
-        `## 6-Period Quantitative Forecast`,
-        ...d.predictions.map(p => `- **${p.period}:** ${d.unitPrefix}${p.mean} (95% CI: ${d.unitPrefix}${p.lower_bound} – ${d.unitPrefix}${p.upper_bound})`)
+        `## 6-Period 3-Scenario Forecast`,
+        ...d.predictions.map(pr => `- **${pr.period}:** Base ${formatMetricValue(pr.base, d.meta)} | Bull ${formatMetricValue(pr.bull, d.meta)} | Bear ${formatMetricValue(pr.bear, d.meta)} (95% CI: ${formatMetricValue(pr.lower_bound, d.meta)} – ${formatMetricValue(pr.upper_bound, d.meta)})`),
+        ``,
+        `> ${d.forecastMethodNote}`
       ].join('\n');
       triggerDownload('InsightPilot_Executive_Report.md', md, 'text/markdown');
     }
 
     function exportJsonPayload() {
       if (!lastAnalysisOutput) return;
+      const d = lastAnalysisOutput;
       const payload = {
-        dataset: lastAnalysisOutput.datasetName,
+        dataset: d.datasetName,
+        source_format: d.sourceFormat,
+        metric: d.metricCol,
+        timeframe: d.appliedTf,
         generated_at: new Date().toISOString(),
-        data_quality: lastAnalysisOutput.data_quality,
-        kpis: lastAnalysisOutput.kpis,
-        anomalies: lastAnalysisOutput.anomalies,
-        forecasts: lastAnalysisOutput.predictions
+        executive_brief: {
+          headline: document.getElementById('heroHeadline').textContent,
+          equity_verdict: document.getElementById('briefVerdict').textContent,
+          primary_price_driver: document.getElementById('briefDriver').textContent,
+          key_downside_risk: document.getElementById('briefRisk').textContent
+        },
+        data_quality: d.data_quality,
+        risk_metrics: {
+          annualized_volatility_pct: d.annualVolPct,
+          return_to_risk_ratio: d.returnToRisk,
+          max_drawdown_pct: d.maxDrawdownPct,
+          current_drawdown_pct: d.currentDrawdownPct,
+          cycle_range_position_pct: d.rangePosPct,
+          cycle_min: d.rangeMin,
+          cycle_max: d.rangeMax
+        },
+        kpis: d.kpis,
+        anomalies: d.anomalies,
+        forecast_methodology: d.forecastMethodNote,
+        forecasts: d.predictions
       };
       triggerDownload('InsightPilot_Structured_Output.json', JSON.stringify(payload, null, 2), 'application/json');
     }
 
-    // Boot with 10-Year Tata Steel dataset immediately
-    window.addEventListener('DOMContentLoaded', () => loadPreset('tata'));
+    window.addEventListener('beforeprint', () => {
+      if (!isPrintMode) {
+        isPrintMode = true;
+        if (lastAnalysisOutput) renderCharts(lastAnalysisOutput);
+      }
+    });
+    window.addEventListener('afterprint', () => {
+      if (isPrintMode) {
+        isPrintMode = false;
+        if (lastAnalysisOutput) renderCharts(lastAnalysisOutput);
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const dz = document.getElementById('dropZone');
+      const activeBar = document.getElementById('activeDatasetBar');
+      const dropTargets = [dz, activeBar, document.body];
+
+      // Full-card drag-and-drop highlight on the empty-state dropzone & active bar
+      [dz, activeBar].forEach(el => {
+        if (!el) return;
+        ['dragenter', 'dragover'].forEach(evt => {
+          el.addEventListener(evt, e => {
+            e.preventDefault();
+            el.classList.add('drop-active');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+          el.addEventListener(evt, e => {
+            e.preventDefault();
+            el.classList.remove('drop-active');
+          });
+        });
+      });
+
+      // Allow dropping a file anywhere on the page
+      ['dragenter', 'dragover'].forEach(evt => {
+        document.body.addEventListener(evt, e => e.preventDefault());
+      });
+      dropTargets.forEach(target => {
+        if (!target) return;
+        target.addEventListener('drop', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          dz?.classList.remove('drop-active');
+          activeBar?.classList.remove('drop-active');
+          const file = e.dataTransfer?.files?.[0];
+          if (file) processUploadedFile(file);
+        });
+      });
+
+      // Dismiss AI Key popover on outside click or Escape
+      document.addEventListener('click', e => {
+        const container = document.getElementById('aiKeyContainer');
+        if (container && !container.contains(e.target)) {
+          closeAiKeyPopover();
+        }
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeAiKeyPopover();
+      });
+
+      updateAiKeyIndicator();
+    });
   </script>
 </body>
 </html>

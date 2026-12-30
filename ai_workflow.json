@@ -1,15 +1,15 @@
 {
-  "title": "InsightPilot \u2014 AI Business & Historical Equity Intelligence Workflow",
-  "version": "2.0.0",
-  "description": "End-to-end automated data validation, statistical & anomaly analysis, time-series forecasting, and interactive Chart.js executive dashboard pipeline powered by Gemini 2.5 Flash.",
+  "title": "InsightPilot — Historical Stock & Equity Market Intelligence Workflow",
+  "version": "2.4.0",
+  "description": "Upload-first historical stock & equity analytics pipeline for NSE, BSE, and global equity exports (CSV, binary & HTML-table XLS/XLSX, PDF statements, JSON). Enforces strict equity schema validation (requires Date + stock price column and blocks non-equity transactional/HR/sales datasets), dynamic timeframe slicing & metric switching, timestamp-accurate CAGR, annualized volatility & return-to-risk ratio, cycle range position, drawdown underwater curve, 3-scenario OLS forecasting with 95% confidence band, and print-ready Chart.js equity briefs.",
   "tags": [
-    "ExecutiveDashboard",
-    "BusinessIntelligence",
-    "FinancialAnalytics",
-    "DataScience",
+    "HistoricalEquity",
+    "StockMarketAnalytics",
+    "NSE",
+    "BSE",
+    "SchemaValidation",
     "Forecasting",
     "AnomalyDetection",
-    "StructuredJSON",
     "ChartJS"
   ],
   "runtime": {
@@ -22,8 +22,8 @@
   "theme": {
     "name": "Deep Space Executive Command Center",
     "palette": {
-      "background_primary": "#050c18",
-      "background_surface": "#0b1628",
+      "background_primary": "#040914",
+      "background_surface": "#0d1b33",
       "primary_accent": "#38bdf8",
       "secondary_accent": "#4f95d9",
       "positive_trend": "#10b981",
@@ -37,31 +37,31 @@
       "monospace_font": "JetBrains Mono"
     }
   },
-  "system_persona": "You are an AI Business Intelligence, Financial Analytics, and Data Science Workflow Agent. Convert raw, messy CSV, Excel, and JSON datasets (including multi-year historical equity datasets and corporate operational exports) into validated schemas, statistical findings, anomaly detection alerts, quantitative forecasts, strategic recommendations, and interactive executive dashboards.",
+  "system_persona": "You are an AI Historical Stock & Equity Market Analytics Agent. Strictly validate uploaded CSV, Excel (.xls/.xlsx including HTML-table NSE/BSE exports), PDF, and JSON datasets for historical equity schemas (Date + Close/Price/LTP/Open/High/Low/NAV), reject non-equity transactional/HR/sales tables, and transform validated price histories into statistical findings, volatility & drawdown analytics, anomaly alerts, 3-scenario forecasts, and equity briefs.",
   "nodes": [
     {
       "id": "ask_user_data_upload",
       "title": "Data Upload",
       "type": "input",
-      "modality": "CSV | Excel | JSON",
-      "description": "Upload raw dataset (e.g., 10-year historical stock CSV or business operations table).",
-      "error_handling": "Rejects empty payloads and prompts user to attach a valid CSV, XLSX, or JSON dataset."
+      "modality": "CSV | XLS | XLSX | PDF | JSON",
+      "description": "Upload raw dataset (CSV, binary or HTML-table Excel .xls/.xlsx export, tabular PDF report, or JSON export).",
+      "error_handling": "Displays inline diagnostic alert if file is empty, corrupted, or scanned without selectable text."
     },
     {
       "id": "ask_user_context_notes",
       "title": "Context Notes",
       "type": "input",
       "modality": "Text",
-      "description": "Optional analytical objectives, ticker symbol, or business KPI priorities.",
-      "default_fallback": "Perform comprehensive exploratory analysis, anomaly detection, trend decomposition, and 6-period forecasting."
+      "description": "Optional equity analysis focus or ticker symbol context (AI Key popover BYOK).",
+      "default_fallback": "Evaluate historical equity price trajectory, true date-span CAGR, annualized volatility, peak-to-trough drawdown risk, statistical anomalies, and 6-period scenario outlook."
     },
     {
       "id": "node_step_validate_dataset",
-      "title": "Validate Dataset",
+      "title": "Strict Equity Schema Gate",
       "type": "validation_gate",
       "model": "gemini-2.5-flash",
       "timeout_seconds": 15,
-      "step_intent": "Inspect uploaded file to verify supported format (CSV, Excel, JSON), non-empty integrity, minimum 2 columns and 5 rows, UTF-8 encoding cleanliness, inferred column types, and 5-row schema preview. Halt execution with clear diagnostics if validation_status is 'fail'.",
+      "step_intent": "Inspect uploaded file encoding (CSV, binary XLS/XLSX via SheetJS, HTML-table XLS via DOMParser, PDF via PDF.js, or JSON), skip colspan banner rows, enforce strict equity schema requirements (must have Date/Time column AND at least one non-ratio equity price column such as Adj Close, Close, Price, LTP, Last, Open, High, Low, or NAV), and block non-equity datasets dominated by transactional/HR/sales columns (e.g., Discount, OrderID, CustomerName, ShippingCost, Salesperson, Product) with a clear Unsupported Dataset explanation.",
       "output_schema": {
         "validation_status": "pass | warning | fail",
         "detected_format": "string",
@@ -77,65 +77,7 @@
       "type": "ai_analysis",
       "model": "gemini-2.5-flash",
       "timeout_seconds": 30,
-      "step_intent": "Execute data cleaning (null handling, deduplication, date standardization, numeric parsing) and statistical analysis (CAGR, moving averages, percentiles, volatility, z-score anomaly detection, and correlations). Return strict structured JSON followed by a concise human-readable summary.",
-      "output_schema": {
-        "data_quality": {
-          "score": "0-100",
-          "issues_detected": "array",
-          "cleaning_actions": "array",
-          "confidence_level": "High | Medium | Low",
-          "row_count": "number",
-          "column_count": "number"
-        },
-        "kpis": [
-          {
-            "name": "string",
-            "value": "number",
-            "unit": "INR | USD | % | count",
-            "trend": "up | down | flat",
-            "change_percent": "number",
-            "severity": "normal | warning | critical"
-          }
-        ],
-        "trends": [
-          {
-            "metric": "string",
-            "time_series": [
-              {
-                "date": "YYYY-MM-DD",
-                "value": "number"
-              }
-            ],
-            "pattern": "seasonal | growing | declining | volatile",
-            "business_implication": "string"
-          }
-        ],
-        "segments": [
-          {
-            "segment_name": "string",
-            "value": "number",
-            "contribution_percent": "number",
-            "performance": "top | average | underperforming"
-          }
-        ],
-        "anomalies": [
-          {
-            "description": "string",
-            "severity": "high | medium | low",
-            "anomaly_score": "0-1",
-            "affected_records": "number",
-            "likely_cause": "string"
-          }
-        ],
-        "correlations": [
-          {
-            "variable_a": "string",
-            "variable_b": "string",
-            "coefficient": "-1 to 1",
-            "significance": "string"
-          }
-        ]
-      }
+      "step_intent": "Execute data cleaning (null handling, deduplication, flexible date parsing, currency/percent stripping) and equity statistical analysis (prioritizing Adj Close/Close/Price/LTP over ratios/percentages, true calendar-span CAGR, adaptive moving averages, annualized volatility & return-to-risk ratio, cycle high/low range position, peak-to-trough max drawdown & underwater curve, z-score anomaly detection). Return strict structured JSON followed by a 3-part equity brief (Equity Verdict, Primary Price Driver, Key Downside Risk)."
     },
     {
       "id": "node_step_generate_forecasts",
@@ -143,15 +85,7 @@
       "type": "ai_forecasting",
       "model": "gemini-2.5-flash",
       "timeout_seconds": 25,
-      "step_intent": "Using cleaned time-series outputs, project the next 3-6 periods using trend extrapolation, moving averages, and seasonality adjustment. Output mean predictions, 95% confidence intervals, predicted downside/upside risks, and explicit model assumptions.",
-      "output_schema": {
-        "forecast_horizon": "string",
-        "predictions": "array",
-        "confidence_intervals": "array",
-        "predicted_risks": "array",
-        "assumptions": "array",
-        "model_confidence_score": "0-100"
-      }
+      "step_intent": "Project the next 6 periods using trailing OLS regression with residual standard error (SEE) across 3 explicit scenarios (Bull +1σ, Base Trend 0.85× slope, Bear −1σ) inside a shaded 95% confidence band (±1.96×SE_pred)."
     },
     {
       "id": "node_step_executive_dashboard",
@@ -160,13 +94,13 @@
       "model": "gemini-2.5-flash",
       "timeout_seconds": 35,
       "idempotency_key": "dataset_sha256_hash",
-      "step_intent": "Combine executive synthesis and interactive dashboard rendering into a single pass to prevent duplicate builds. Render a Deep Space executive command center using Tailwind CSS and Chart.js (https://cdn.jsdelivr.net/npm/chart.js) with interactive hover tooltips, KPI cards, actual-vs-forecast charts, anomaly alerts, and searchable data tables."
+      "step_intent": "Render Deep Space executive command center using Tailwind CSS and Chart.js with [1Y][3Y][5Y][ALL] timeframe slicing, Primary Metric selector, PoP/Drawdown chart toggle, 6 compact KPI cards, 3-part Executive Intelligence Brief, 3-scenario forecast chart, anomaly alerts, and searchable data explorer."
     },
     {
       "id": "node_step_export_report",
       "title": "Export Executive Report",
       "type": "artifact_exporter",
-      "step_intent": "Generate downloadable executive artifacts in two formats: (1) InsightPilot_Executive_Report.md (clean Markdown summary, insights, risks, and ranked recommendations) and (2) InsightPilot_Structured_Output.json (complete KPI, anomaly, and forecast JSON payload)."
+      "step_intent": "Generate downloadable InsightPilot_Executive_Report.md, InsightPilot_Structured_Output.json, and print-ready white/slate PDF Brief via @media print."
     }
   ],
   "edges": [
